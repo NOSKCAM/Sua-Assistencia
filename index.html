@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#165EF0">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Mackson OS">
   <title>Mackson Technology OS</title>
@@ -360,6 +363,18 @@
               <p class="text-xs text-blue-200 mt-1">Depois de abater os custos</p>
             </div>
           </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <p class="text-sm font-semibold text-slate-500">Recebido no período</p>
+              <h3 id="fin-recebido" class="font-display text-2xl font-bold mt-1 text-emerald-700">R$ 0,00</h3>
+              <p class="text-xs text-slate-400 mt-1">Dinheiro que já entrou</p>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <p class="text-sm font-semibold text-slate-500">A receber</p>
+              <h3 id="fin-a-receber" class="font-display text-2xl font-bold mt-1 text-red-600">R$ 0,00</h3>
+              <p class="text-xs text-slate-400 mt-1">Ainda falta cobrar</p>
+            </div>
+          </div>
           <p class="text-sm text-slate-500 text-right">Ordens no período: <span id="fin-qtd-os" class="font-semibold text-slate-800">0</span></p>
         </div>
       </section>
@@ -669,6 +684,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let currentOS = null;
   let termosAtuais = DEFAULT_TERMS;
   let filtroStatus = 'Todas';
+  let situacaoManual = false;
   const photoState = {};
   const signatures = { cliente:'', assistencia:'' };
   const signatureDirty = { cliente:false, assistencia:false };
@@ -791,7 +807,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
         fim = new Date(valFim + 'T23:59:59');
     }
 
-    let bruto = 0, custos = 0, qtd = 0;
+    let bruto = 0, custos = 0, qtd = 0, recebido = 0, aReceber = 0;
 
     ordensCache.forEach(os => {
         let dataOS = new Date(os.atualizadoEm || os.criadoEm);
@@ -799,6 +815,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
             bruto += Number(os.totalPagar || 0);
             custos += (Number(os.custoPecas || 0) + Number(os.custoFrete || 0));
             qtd++;
+            recebido += Number(os.valorPago || 0);
+            aReceber += Number(os.valorPendente || 0);
         }
     });
 
@@ -806,6 +824,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('fin-custos').textContent = money(custos);
     document.getElementById('fin-liquido').textContent = money(bruto - custos);
     document.getElementById('fin-qtd-os').textContent = qtd;
+    document.getElementById('fin-recebido').textContent = money(recebido);
+    document.getElementById('fin-a-receber').textContent = money(aReceber);
   };
 
   /* ----- CORE DA APLICAÇÃO ----- */
@@ -887,6 +907,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-total').value = money(total);
     document.getElementById('os-pendente').value = money(pend);
     const sit = document.getElementById('os-situacao-pagamento');
+    if(situacaoManual) return;
     if(pago >= total && total > 0) sit.value='Pago';
     else if(pago > 0) sit.value='Parcialmente pago';
     else sit.value='Pendente';
@@ -897,6 +918,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   });
 
   document.getElementById('os-cpf').addEventListener('input',e=>e.target.value=formatCPF(e.target.value));
+  document.getElementById('os-situacao-pagamento').addEventListener('change',()=>{ situacaoManual = true; });
 
   /* ----- LISTA DE OS: busca, filtro por status e resumo ----- */
   function renderFiltros(){
@@ -933,7 +955,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const statusCls = statusColors[os.status] || 'bg-slate-100 text-slate-600';
     const pagamento = isPago
       ? '<span class="pill bg-emerald-100 text-emerald-700">Pago</span>'
-      : `<span class="text-xs font-semibold text-red-600">Falta ${money(os.valorPendente)}</span>`;
+      : (Number(os.totalPagar) > 0 ? `<span class="text-xs font-semibold text-red-600">Falta ${money(os.valorPendente)}</span>` : '');
 
     return `
       <article class="os-row" style="--stripe:${stripe}">
@@ -1086,7 +1108,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-custo-pecas').value=os.custoPecas||0; document.getElementById('os-custo-frete').value=os.custoFrete||0;
     document.getElementById('modal-title').textContent='Editar ordem de serviço'; document.getElementById('modal-os-id').textContent='ID: '+id;
     document.getElementById('document-section').classList.remove('hidden'); document.getElementById('btn-doc-nova').classList.add('hidden');
-    currentOS={...os}; resetPhotoState(os); calcFinance();
+    currentOS={...os}; situacaoManual=false; resetPhotoState(os); calcFinance();
 
     document.getElementById('os-modal').style.display='flex';
     icons();
@@ -1194,7 +1216,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-custo-pecas').value=0; document.getElementById('os-custo-frete').value=0;
     document.getElementById('modal-title').textContent='Nova ordem de serviço';document.getElementById('modal-os-id').textContent='';
     document.getElementById('document-section').classList.add('hidden');document.getElementById('btn-doc-nova').classList.remove('hidden');
-    signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); calcFinance(); currentOS=null;
+    signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); situacaoManual=false; calcFinance(); currentOS=null;
     document.getElementById('os-modal').style.display='flex';
     icons();
   };
@@ -1615,6 +1637,9 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   });
 
   icons();
+</script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
