@@ -1403,7 +1403,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let pickerLista = [];
   let fotoNovo = '';
   const emBusca = new Set();
-  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos') || '{}');
+  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos2') || '{}');
   const chaveModelo = (marca, nome) => `${marca}|${nome}`.toLowerCase();
   const pickerAberto = () => document.getElementById('picker-modal').style.display === 'flex';
 
@@ -1419,18 +1419,33 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       a.marca.localeCompare(b.marca, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
   }
 
+  // Pontua a imagem: quanto mais parecida com um celular em pé e nítida, melhor
+  const pontuaFoto = info => -Math.abs(info.height / info.width - 1.4) + Math.min(info.width, 1200) / 10000;
+
   // Foto pela API pública da Wikimedia Commons (licença livre, sem chave)
   async function buscarFotoModelo(marca, nome){
     const chave = chaveModelo(marca, nome);
     if (fotoCache[chave] !== undefined) return fotoCache[chave];
     try{
-      const termo = encodeURIComponent(`${marca} ${nome} smartphone`);
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch=${termo}&prop=imageinfo&iiprop=url&iiurlwidth=480&format=json&origin=*`;
+      const termo = encodeURIComponent(`${marca} ${nome} phone filetype:bitmap`);
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${termo}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=480&format=json&origin=*`;
       const data = await (await fetch(url)).json();
-      const paginas = Object.values(data.query?.pages || {}).sort((a, b) => a.index - b.index);
-      const achada = paginas.map(p => p.imageinfo?.[0]?.thumburl).find(Boolean) || '';
+      const paginas = Object.values(data.query?.pages || {});
+      const normaliza = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const palavras = nome.split(/\s+/).map(normaliza).filter(w => w.length > 3 || /\d/.test(w));
+      const proibidas = /logo|icon|svg|diagram|schematic|chart|map|sketch|drawing|wallpaper|screenshot|poster|box|package|case|cover/i;
+      const melhor = paginas
+        .map(p => ({ titulo: p.title || '', info: p.imageinfo?.[0] }))
+        .filter(({ titulo, info }) => info
+          && ['image/jpeg', 'image/png', 'image/webp'].includes(info.mime)
+          && info.width >= 400 && info.height >= 400
+          && info.height >= info.width * 0.9
+          && !proibidas.test(titulo)
+          && palavras.every(w => normaliza(titulo).includes(w)))
+        .sort((a, b) => pontuaFoto(b.info) - pontuaFoto(a.info))[0];
+      const achada = melhor ? melhor.info.thumburl : '';
       fotoCache[chave] = achada;
-      localStorage.setItem('fotosModelos', JSON.stringify(fotoCache));
+      localStorage.setItem('fotosModelos2', JSON.stringify(fotoCache));
       return achada;
     }catch(e){
       console.warn('Não foi possível buscar a foto', e);
