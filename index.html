@@ -1467,7 +1467,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let fotoNovo = '';
   let fotoEnviada = '';
   const emBusca = new Set();
-  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos3') || '{}');
+  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos4') || '{}');
   const chaveModelo = (marca, nome) => `${marca}|${nome}`.toLowerCase();
   const pickerAberto = () => document.getElementById('picker-modal').style.display === 'flex';
 
@@ -1512,6 +1512,28 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     return Object.values(data.query?.pages || {}).map(p => ({ titulo: p.title || '', info: p.imageinfo?.[0] }));
   }
 
+  const normTxt = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+  // Wikidata: a ficha do próprio modelo traz a imagem oficial dele (campo P18).
+  // Só aceita a ficha cujo nome é exatamente o do modelo (ex.: "iPhone 11", não "iPhone 11 Pro").
+  async function fotoWikidata(marca, nome){
+    const api = p => fetch('https://www.wikidata.org/w/api.php?' + new URLSearchParams({ format: 'json', origin: '*', ...p })).then(r => r.json());
+    const alvo = [normTxt(nome), normTxt(`${marca} ${nome}`)];
+    const busca = await api({ action: 'wbsearchentities', search: `${marca} ${nome}`, language: 'en', uselang: 'en', type: 'item', limit: '8' });
+    const ids = (busca.search || []).map(x => x.id);
+    if (!ids.length) return '';
+    const ent = await api({ action: 'wbgetentities', ids: ids.join('|'), props: 'labels|aliases|claims', languages: 'en' });
+    for (const id of ids){
+      const e = ent.entities?.[id];
+      if (!e) continue;
+      const nomes = [e.labels?.en?.value, ...(e.aliases?.en || []).map(a => a.value)].map(normTxt);
+      if (!nomes.some(n => alvo.includes(n))) continue;
+      const arquivo = e.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+      if (arquivo) return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(arquivo.replace(/ /g, '_'))}?width=480`;
+    }
+    return '';
+  }
+
   const PROIBIDAS = /logo|icon|svg|diagram|schematic|chart|map|sketch|drawing|wallpaper|screenshot|poster|box|package|packaging|case|cover|hand|person|man|woman|front|frente/i;
 
   // Foto pela API pública da Wikimedia Commons (licença livre, sem chave).
@@ -1530,6 +1552,14 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const unicos = lista => [...new Map(lista.map(x => [x.titulo, x])).values()].filter(valido);
 
     try{
+      // 0) Ficha do modelo na Wikidata (mais precisa)
+      const porWikidata = await fotoWikidata(marca, nome).catch(() => '');
+      if (porWikidata){
+        fotoCache[chave] = porWikidata;
+        localStorage.setItem('fotosModelos4', JSON.stringify(fotoCache));
+        return porWikidata;
+      }
+
       // 1) Categorias da Commons, organizadas por modelo
       const nomeCat = nome.replace(/^iphone/i, 'IPhone');
       const categorias = [...new Set([`${marca} ${nome}`, nomeCat, `${marca} ${nomeCat}`].map(c => c.trim()))];
@@ -1548,7 +1578,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       const melhor = candidatos.sort((a, b) => pontuaFoto(b.info, b.titulo) - pontuaFoto(a.info, a.titulo))[0];
       const achada = melhor ? melhor.info.thumburl : '';
       fotoCache[chave] = achada;
-      localStorage.setItem('fotosModelos3', JSON.stringify(fotoCache));
+      localStorage.setItem('fotosModelos4', JSON.stringify(fotoCache));
       return achada;
     }catch(e){
       console.warn('Não foi possível buscar a foto', e);
