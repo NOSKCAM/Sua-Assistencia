@@ -160,7 +160,8 @@
         </div>
       </div>
       <nav class="flex-1 p-4 space-y-1.5">
-        <button onclick="showSection('ordens')" data-nav="ordens" class="side-btn is-active"><i data-lucide="file-text" class="w-5 h-5"></i><span>Ordens de Serviço</span></button>
+        <button onclick="showSection('inicio')" data-nav="inicio" class="side-btn is-active"><i data-lucide="house" class="w-5 h-5"></i><span>Início</span></button>
+        <button onclick="showSection('ordens')" data-nav="ordens" class="side-btn"><i data-lucide="file-text" class="w-5 h-5"></i><span>Ordens de Serviço</span></button>
         <button onclick="showSection('recibo')" data-nav="recibo" class="side-btn"><i data-lucide="message-square" class="w-5 h-5"></i><span>Recibo WhatsApp</span></button>
         <button onclick="showSection('financeiro')" data-nav="financeiro" class="side-btn"><i data-lucide="pie-chart" class="w-5 h-5"></i><span>Financeiro e lucros</span></button>
         <button onclick="showSection('termos')" data-nav="termos" class="side-btn"><i data-lucide="file-cog" class="w-5 h-5"></i><span>Termos e condições</span></button>
@@ -173,7 +174,8 @@
 
     <!-- NAVEGAÇÃO INFERIOR (celular) -->
     <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom">
-      <button onclick="showSection('ordens')" data-nav="ordens" class="tab-btn is-active"><i data-lucide="file-text" class="w-5 h-5"></i>Ordens</button>
+      <button onclick="showSection('inicio')" data-nav="inicio" class="tab-btn is-active"><i data-lucide="house" class="w-5 h-5"></i>Início</button>
+      <button onclick="showSection('ordens')" data-nav="ordens" class="tab-btn"><i data-lucide="file-text" class="w-5 h-5"></i>Ordens</button>
       <button onclick="showSection('recibo')" data-nav="recibo" class="tab-btn"><i data-lucide="message-square" class="w-5 h-5"></i>Recibo</button>
       <button onclick="showSection('financeiro')" data-nav="financeiro" class="tab-btn"><i data-lucide="pie-chart" class="w-5 h-5"></i>Caixa</button>
       <button onclick="showSection('termos')" data-nav="termos" class="tab-btn"><i data-lucide="file-cog" class="w-5 h-5"></i>Termos</button>
@@ -181,8 +183,61 @@
 
     <main class="md:ml-64 pb-28 md:pb-12 min-h-[100dvh]">
 
+      <!-- INÍCIO -->
+      <section id="section-inicio">
+        <div class="px-4 pt-6 sm:px-8 sm:pt-8">
+          <p id="inicio-data" class="text-sm text-slate-500 capitalize"></p>
+          <h1 id="inicio-saudacao" class="font-display text-3xl sm:text-4xl font-bold tracking-tight mt-1">Bem-vindo.</h1>
+        </div>
+
+        <div class="px-4 sm:px-8 mt-6 grid gap-4 lg:grid-cols-5">
+          <div class="lg:col-span-3 bg-ink text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-900/10">
+            <div class="flex items-end justify-between gap-4">
+              <div>
+                <p class="text-sm text-slate-300">Em aberto na bancada</p>
+                <p id="inicio-abertas" class="font-display text-6xl font-bold leading-none mt-2">0</p>
+              </div>
+              <div class="text-right">
+                <p class="text-sm text-slate-300">A receber</p>
+                <p id="inicio-receber" class="font-display text-xl font-bold mt-1">R$ 0,00</p>
+              </div>
+            </div>
+            <div id="inicio-barra" class="mt-6 h-3 rounded-full overflow-hidden flex bg-white/10"></div>
+            <div id="inicio-legenda" class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4">
+            <div class="grid grid-cols-3 gap-3">
+              <button onclick="openModal()" class="rounded-2xl bg-brand text-white p-4 flex flex-col items-start gap-6 shadow-lg shadow-blue-500/25 active:scale-[.97] transition">
+                <i data-lucide="plus" class="w-6 h-6"></i><span class="font-semibold text-sm">Nova OS</span>
+              </button>
+              <button onclick="irBuscar()" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col items-start gap-6 active:scale-[.97] transition">
+                <i data-lucide="search" class="w-6 h-6 text-slate-700"></i><span class="font-semibold text-sm">Buscar</span>
+              </button>
+              <button onclick="showSection('recibo')" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col items-start gap-6 active:scale-[.97] transition">
+                <i data-lucide="message-square" class="w-6 h-6 text-slate-700"></i><span class="font-semibold text-sm">Recibo</span>
+              </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5">
+              <p class="text-sm text-slate-500">Faturamento do mês</p>
+              <p id="inicio-mes-valor" class="font-display text-2xl font-bold mt-1">R$ 0,00</p>
+              <p class="text-xs text-slate-400 mt-1"><span id="inicio-mes-qtd">0</span> OS atualizadas neste mês</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-8 mt-8 pb-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-bold text-lg flex items-center gap-2">Prontas para retirada <span id="inicio-prontas-qtd" class="pill bg-emerald-100 text-emerald-700">0</span></h2>
+            <button onclick="irParaStatus('Pronto')" class="text-sm font-semibold text-brand px-2 py-1">Ver todas</button>
+          </div>
+          <div id="inicio-prontas" class="grid gap-2 md:grid-cols-2"></div>
+        </div>
+      </section>
+
       <!-- ORDENS -->
-      <section id="section-ordens">
+      <section id="section-ordens" class="hidden">
         <div class="px-4 pt-5 sm:px-8 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Ordens de serviço</h1>
@@ -630,7 +685,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   function icons(){ if(window.lucide) lucide.createIcons(); }
 
   window.showSection = function(section){
-    ['ordens','termos','financeiro','recibo'].forEach(s => {
+    ['inicio','ordens','termos','financeiro','recibo'].forEach(s => {
       document.getElementById('section-' + s).classList.toggle('hidden', section !== s);
     });
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('is-active', b.dataset.nav === section));
@@ -933,6 +988,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       renderResumo();
       renderFiltros();
       renderLista();
+      renderInicio();
     }catch(e){
       console.error(e);
       loading.innerHTML = '<p class="text-red-600 text-sm p-6 text-center">Erro ao carregar. Verifique a conexão e as Security Rules do Firestore.</p>';
@@ -1255,6 +1311,61 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       fileDownload.click();
       document.body.removeChild(fileDownload);
     }catch(e){ console.error(e); alert('Erro ao gerar documento no celular.'); }
+  };
+
+  /* ----- INÍCIO ----- */
+  function renderInicio(){
+    const agora = new Date();
+    const hora = agora.getHours();
+    const saudacao = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+    document.getElementById('inicio-saudacao').textContent = `${saudacao}.`;
+    document.getElementById('inicio-data').textContent =
+      agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+    const abertas = ordensCache.filter(o => o.status !== 'Entregue').length;
+    const aReceber = ordensCache.reduce((soma, o) => soma + Number(o.valorPendente || 0), 0);
+    document.getElementById('inicio-abertas').textContent = abertas;
+    document.getElementById('inicio-receber').textContent = money(aReceber);
+
+    const contagem = Object.fromEntries(STATUS_LIST.map(s => [s, ordensCache.filter(o => o.status === s).length]));
+    const total = ordensCache.length;
+    document.getElementById('inicio-barra').innerHTML = total
+      ? STATUS_LIST.filter(s => contagem[s]).map(s =>
+          `<div title="${s}" style="width:${(contagem[s] / total * 100).toFixed(2)}%;background:${statusStripe[s]}"></div>`).join('')
+      : '';
+    document.getElementById('inicio-legenda').innerHTML = STATUS_LIST.map(s => `
+      <button type="button" onclick="irParaStatus('${s}')" class="flex items-center justify-between gap-2 rounded-xl bg-white/5 hover:bg-white/10 active:bg-white/15 px-3 py-2.5 text-left min-h-[44px]">
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${statusStripe[s]}"></span>
+          <span class="text-xs sm:text-sm truncate">${s}</span>
+        </span>
+        <span class="font-semibold text-sm">${contagem[s]}</span>
+      </button>`).join('');
+
+    const prontas = ordensCache.filter(o => o.status === 'Pronto');
+    document.getElementById('inicio-prontas-qtd').textContent = prontas.length;
+    document.getElementById('inicio-prontas').innerHTML = prontas.slice(0, 6).map(o => `
+      <div class="flex items-center gap-3 bg-white rounded-2xl border border-slate-200 p-3">
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold truncate">${esc(o.nome)}</p>
+          <p class="text-xs text-slate-500 truncate">${esc(o.aparelho)}</p>
+        </div>
+        <button onclick="sendWhatsApp('${esc(o.telefone)}','${esc(o.nome)}','${esc(o.aparelho)}','${esc(o.status)}')"
+          class="btn btn-sm btn-ghost text-emerald-700 flex-shrink-0"><i data-lucide="message-circle" class="w-4 h-4"></i>Avisar</button>
+      </div>`).join('') || '<p class="md:col-span-2 text-sm text-slate-500 bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">Nenhum aparelho pronto agora.</p>';
+
+    const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
+    const doMes = ordensCache.filter(o => new Date(o.atualizadoEm || o.criadoEm) >= inicioMes);
+    document.getElementById('inicio-mes-valor').textContent = money(doMes.reduce((soma, o) => soma + Number(o.totalPagar || 0), 0));
+    document.getElementById('inicio-mes-qtd').textContent = doMes.length;
+    icons();
+  }
+
+  window.irParaStatus = function(status){ setFiltro(status); showSection('ordens'); };
+  window.irBuscar = function(){
+    setFiltro('Todas');
+    showSection('ordens');
+    document.getElementById('os-busca').focus();
   };
 
   /* ----- CATÁLOGO DE APARELHOS ----- */
