@@ -1402,6 +1402,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let marcaAtiva = 'Todas';
   let pickerLista = [];
   let fotoNovo = '';
+  let fotoEnviada = '';
   const emBusca = new Set();
   const fotoCache = JSON.parse(localStorage.getItem('fotosModelos2') || '{}');
   const chaveModelo = (marca, nome) => `${marca}|${nome}`.toLowerCase();
@@ -1419,30 +1420,39 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       a.marca.localeCompare(b.marca, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
   }
 
-  // Pontua a imagem: quanto mais parecida com um celular em pé e nítida, melhor
-  const pontuaFoto = info => -Math.abs(info.height / info.width - 1.4) + Math.min(info.width, 1200) / 10000;
+  // Pontua a imagem: costas do aparelho primeiro, depois formato de celular em pé
+  const pontuaFoto = (info, titulo) => {
+    const t = titulo.toLowerCase();
+    const costas = /back|rear|traseir|verso|costas/.test(t) ? 2 : 0;
+    const frente = /front|frente|screen|tela|display/.test(t) ? -2 : 0;
+    return costas + frente - Math.abs(info.height / info.width - 1.4) + Math.min(info.width, 1200) / 10000;
+  };
 
-  // Foto pela API pública da Wikimedia Commons (licença livre, sem chave)
+  // Foto pela API pública da Wikimedia Commons (licença livre, sem chave).
+  // Só guarda no navegador; nunca grava no banco de dados.
   async function buscarFotoModelo(marca, nome){
     const chave = chaveModelo(marca, nome);
     if (fotoCache[chave] !== undefined) return fotoCache[chave];
-    try{
-      const termo = encodeURIComponent(`${marca} ${nome} phone filetype:bitmap`);
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${termo}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=480&format=json&origin=*`;
+    const normaliza = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const palavras = nome.split(/\s+/).map(normaliza).filter(w => w.length > 3 || /\d/.test(w));
+    const proibidas = /logo|icon|svg|diagram|schematic|chart|map|sketch|drawing|wallpaper|screenshot|poster|box|package|case|cover|hand|person|man|woman/i;
+    const consulta = async termo => {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(termo)}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=480&format=json&origin=*`;
       const data = await (await fetch(url)).json();
-      const paginas = Object.values(data.query?.pages || {});
-      const normaliza = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const palavras = nome.split(/\s+/).map(normaliza).filter(w => w.length > 3 || /\d/.test(w));
-      const proibidas = /logo|icon|svg|diagram|schematic|chart|map|sketch|drawing|wallpaper|screenshot|poster|box|package|case|cover/i;
-      const melhor = paginas
+      return Object.values(data.query?.pages || {})
         .map(p => ({ titulo: p.title || '', info: p.imageinfo?.[0] }))
         .filter(({ titulo, info }) => info
           && ['image/jpeg', 'image/png', 'image/webp'].includes(info.mime)
           && info.width >= 400 && info.height >= 400
           && info.height >= info.width * 0.9
           && !proibidas.test(titulo)
-          && palavras.every(w => normaliza(titulo).includes(w)))
-        .sort((a, b) => pontuaFoto(b.info) - pontuaFoto(a.info))[0];
+          && palavras.every(w => normaliza(titulo).includes(w)));
+    };
+    try{
+      // 1ª tentativa: fotos das costas; 2ª: qualquer foto do modelo
+      let candidatos = await consulta(`${marca} ${nome} back filetype:bitmap`);
+      if (!candidatos.length) candidatos = await consulta(`${marca} ${nome} phone filetype:bitmap`);
+      const melhor = candidatos.sort((a, b) => pontuaFoto(b.info, b.titulo) - pontuaFoto(a.info, a.titulo))[0];
       const achada = melhor ? melhor.info.thumburl : '';
       fotoCache[chave] = achada;
       localStorage.setItem('fotosModelos2', JSON.stringify(fotoCache));
@@ -1558,6 +1568,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     if(!nome) return setNovoStatus('Digite o modelo antes de buscar a foto.');
     setNovoStatus('Buscando foto...');
     fotoNovo = await buscarFotoModelo(marca, nome);
+    fotoEnviada = '';
     mostrarFotoNovo(fotoNovo);
     setNovoStatus(fotoNovo ? 'Foto encontrada. Confira antes de salvar.' : 'Não achei foto. Envie uma foto ou salve sem ela.');
   };
@@ -1569,7 +1580,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     try{
       const path = `modelos/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, '_')}`;
       const snap = await uploadBytes(ref(storage, path), file);
-      fotoNovo = await getDownloadURL(snap.ref);
+      fotoEnviada = await getDownloadURL(snap.ref);
+      fotoNovo = fotoEnviada;
       mostrarFotoNovo(fotoNovo);
       setNovoStatus('Foto enviada.');
     }catch(err){
@@ -1588,12 +1600,13 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     setNovoStatus('Salvando modelo...');
     try{
       const dados = {
-        marca, nome, foto: fotoNovo || '', origem: 'manual',
+        marca, nome, foto: fotoEnviada || '', origem: 'manual',
         criadoEm: new Date().toISOString(), criadoPor: auth.currentUser?.uid || null
       };
       const refDoc = await addDoc(collection(db, 'modelos'), dados);
       modelosCache.push({ id: refDoc.id, ...dados });
       fotoNovo = '';
+      fotoEnviada = '';
       document.getElementById('novo-marca').value = '';
       document.getElementById('novo-nome').value = '';
       setNovoStatus('');
