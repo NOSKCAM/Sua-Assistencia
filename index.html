@@ -118,7 +118,7 @@
       <div class="flex items-center gap-3 mb-10">
         <img src="icons/icon-192.png" alt="Mackson Tech" class="w-12 h-12 rounded-2xl object-cover shadow-lg shadow-blue-500/25">
         <div>
-          <h1 class="font-display font-bold text-xl leading-tight">Mackson Technology</h1>
+          <h1 id="nome-login" class="font-display font-bold text-xl leading-tight">Mackson Technology</h1>
           <p class="text-xs text-slate-500">Gestão de ordens de serviço</p>
         </div>
       </div>
@@ -145,8 +145,8 @@
     <!-- CABEÇALHO (celular) -->
     <header class="md:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between bg-white/95 backdrop-blur border-b border-slate-200">
       <div class="flex items-center gap-2.5">
-        <img src="icons/icon-192.png" alt="Mackson Tech" class="w-8 h-8 rounded-lg object-cover">
-        <span class="font-display font-bold text-slate-900">Mackson Tech</span>
+        <img src="icons/icon-192.png" alt="" class="w-8 h-8 rounded-lg object-cover">
+        <span id="nome-header" class="font-display font-bold text-slate-900">Mackson Tech</span>
       </div>
       <button onclick="logout()" aria-label="Sair" class="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 active:bg-slate-100">
         <i data-lucide="log-out" class="w-5 h-5"></i>
@@ -158,7 +158,7 @@
       <div class="h-20 flex items-center gap-3 px-6 border-b border-slate-100">
         <img src="icons/icon-192.png" alt="Mackson Tech" class="w-10 h-10 rounded-xl object-cover shadow-lg shadow-blue-500/30">
         <div>
-          <span class="font-display font-bold text-slate-900 text-lg leading-none block">Mackson Tech</span>
+          <span id="nome-sidebar" class="font-display font-bold text-slate-900 text-lg leading-none block">Mackson Tech</span>
           <span class="text-[11px] text-slate-500">Bancada digital</span>
         </div>
       </div>
@@ -296,18 +296,18 @@
               </div>
               <div class="border-t border-slate-100 pt-4">
                 <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center justify-between gap-3 mb-1.5"><span class="text-sm font-semibold text-slate-600">Itens, peças e serviços</span><select id="wpp-modo-itens" class="field w-auto min-h-[40px] py-1.5 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
+                  <div class="flex flex-col gap-1.5 mb-1.5"><span class="text-sm font-semibold text-slate-600">Itens, peças e serviços</span><select id="wpp-modo-itens" class="field min-h-[44px] py-2 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
                   <button type="button" onclick="adicionarItemWpp()" class="btn btn-sm btn-ghost text-brand"><i data-lucide="plus" class="w-4 h-4"></i>Item</button>
                 </div>
                 <div id="wpp-itens-container" class="space-y-2"></div>
               </div>
               <div class="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
                 <div>
-                  <div class="flex items-center justify-between gap-3 mb-1.5"><span class="text-sm font-semibold text-slate-600">Frete</span><select id="wpp-modo-frete" class="field w-auto min-h-[40px] py-1.5 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
+                  <div class="flex flex-col gap-1.5 mb-1.5"><span class="text-sm font-semibold text-slate-600">Frete</span><select id="wpp-modo-frete" class="field min-h-[44px] py-2 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
                   <input type="number" id="wpp-frete" class="field" placeholder="0,00" step="0.01" inputmode="decimal">
                 </div>
                 <div>
-                  <div class="flex items-center justify-between gap-3 mb-1.5"><span class="text-sm font-semibold text-slate-600">Mão de obra</span><select id="wpp-modo-mao" class="field w-auto min-h-[40px] py-1.5 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
+                  <div class="flex flex-col gap-1.5 mb-1.5"><span class="text-sm font-semibold text-slate-600">Mão de obra</span><select id="wpp-modo-mao" class="field min-h-[44px] py-2 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
                   <input type="number" id="wpp-mao-obra" class="field" placeholder="0,00" step="0.01" inputmode="decimal">
                 </div>
               </div>
@@ -403,6 +403,14 @@
           <p class="text-sm text-slate-500 mt-1">Texto usado nos novos documentos. Documentos já assinados mantêm a versão original.</p>
         </div>
         <div class="px-4 sm:px-8 mt-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 max-w-5xl mb-4">
+            <label class="label" for="empresa-nome">Nome da empresa</label>
+            <div class="grid grid-cols-[1fr_auto] gap-2">
+              <input id="empresa-nome" class="field" placeholder="Ex.: Minha Assistência">
+              <button type="button" onclick="salvarEmpresa()" class="btn btn-primary">Salvar</button>
+            </div>
+            <p class="text-xs text-slate-500 mt-2">Aparece no topo do app, na tela de entrada, nos recibos e nos documentos.</p>
+          </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 max-w-5xl">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <p class="text-sm font-semibold text-slate-700">Texto padrão do documento</p>
@@ -713,6 +721,32 @@ Ao assinar este documento, o cliente declara que recebeu as informações nele r
 Este documento registra as condições da OS e não pretende afastar direitos assegurados pela legislação aplicável.`;
 
   let ordensCache = [];
+  let nomeEmpresa = 'Mackson Tech';
+
+  function aplicarNomeEmpresa(){
+    ['nome-header','nome-sidebar','nome-login'].forEach(id => { document.getElementById(id).textContent = nomeEmpresa; });
+    document.title = nomeEmpresa;
+    document.getElementById('empresa-nome').value = nomeEmpresa;
+  }
+
+  async function carregarEmpresa(){
+    try{
+      const snap = await getDoc(doc(db,'config','empresa'));
+      if(snap.exists() && snap.data().nome) nomeEmpresa = snap.data().nome;
+    }catch(e){ console.warn('Nome da empresa não carregou', e); }
+    aplicarNomeEmpresa();
+  }
+
+  window.salvarEmpresa = async function(){
+    const nome = document.getElementById('empresa-nome').value.trim();
+    if(!nome) return alert('Digite o nome da empresa.');
+    try{
+      await setDoc(doc(db,'config','empresa'), { nome, atualizadoEm: new Date().toISOString() }, { merge: true });
+      nomeEmpresa = nome;
+      aplicarNomeEmpresa();
+      alert('Nome da empresa salvo.');
+    }catch(e){ console.error(e); alert('Erro ao salvar o nome da empresa.'); }
+  };
   let currentOS = null;
   let termosAtuais = DEFAULT_TERMS;
   let filtroStatus = 'Todas';
@@ -789,7 +823,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const totalDigitado = document.getElementById('wpp-total-manual').value.trim();
     const totalGeral = totalDigitado !== '' ? (parseFloat(totalDigitado) || 0) : somaCalculada;
 
-    let texto = `*ORÇAMENTO / RECIBO - MACKSON TECH*\n\n`;
+    let texto = `*ORÇAMENTO / RECIBO - ${nomeEmpresa.toUpperCase()}*\n\n`;
     if (nome) texto += `*Cliente:* ${nome}\n`;
     if (aparelho) texto += `*Aparelho:* ${aparelho}\n`;
     if (!soTotal) {
@@ -1389,7 +1423,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const terms = nl2br(d.termosVersao);
     return `<div class="bg-white max-w-[794px] mx-auto shadow-sm p-4 sm:p-6 text-slate-900 text-xs sm:text-sm leading-snug">
       <div class="border-b-2 border-slate-900 pb-2 mb-3 flex flex-col sm:flex-row justify-between gap-2">
-        <div><h1 class="text-lg sm:text-xl font-bold uppercase">MACKSON TECHNOLOGY</h1><p class="text-[10px] text-slate-500">ORDEM DE SERVIÇO E AUTORIZAÇÃO</p></div>
+        <div><h1 class="text-lg sm:text-xl font-bold uppercase">${esc(nomeEmpresa).toUpperCase()}</h1><p class="text-[10px] text-slate-500">ORDEM DE SERVIÇO E AUTORIZAÇÃO</p></div>
         <div class="sm:text-right"><p class="font-bold text-sm">OS #${esc(os.idDoc)}</p><p class="text-[10px]">${esc(d.data)}</p></div>
       </div>
 
@@ -1847,7 +1881,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const login = document.getElementById('login-screen'), appEl = document.getElementById('app-screen');
     if(user){
       login.classList.add('hidden'); appEl.classList.remove('hidden'); document.getElementById('user-email').textContent = user.email || 'Usuário autenticado';
-      await carregarTermos(); await carregarModelos(); await carregarOS(); icons();
+      await carregarEmpresa(); await carregarTermos(); await carregarModelos(); await carregarOS(); icons();
     }else{
       appEl.classList.add('hidden'); login.classList.remove('hidden');
     }
