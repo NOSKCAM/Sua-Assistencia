@@ -463,7 +463,7 @@
               <div><label class="label" for="os-valor-final">Valor final</label><input id="os-valor-final" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
               <div><label class="label" for="os-desconto">Desconto</label><input id="os-desconto" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
               <div><label class="label" for="os-total">Total a pagar <span class="text-brand">(automático)</span></label><input id="os-total" readonly class="field"></div>
-              <div><label class="label" for="os-pago">Valor pago</label><input id="os-pago" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+              <div><label class="label" for="os-pago">Já pago <span class="text-brand">(soma)</span></label><input id="os-pago" readonly class="field"></div>
               <div><label class="label" for="os-pendente">Pendente <span class="text-brand">(automático)</span></label><input id="os-pendente" readonly class="field"></div>
               <div>
                 <label class="label" for="os-pagamento">Forma de pagamento</label>
@@ -478,6 +478,21 @@
                 </select>
               </div>
             </div>
+            <div class="mt-5 bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <p class="font-semibold text-sm">Pagamentos recebidos</p>
+                <span class="text-xs text-slate-400">Registre quantas vezes precisar</span>
+              </div>
+              <div id="pagamentos-lista" class="space-y-2 mb-4"></div>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="label" for="pag-valor">Valor recebido</label><input id="pag-valor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" class="field"></div>
+                <div><label class="label" for="pag-forma">Forma</label>
+                  <select id="pag-forma" class="field"><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Transferência</option><option>Outro</option></select>
+                </div>
+              </div>
+              <button type="button" onclick="adicionarPagamento()" class="btn btn-ghost w-full mt-3 text-brand"><i data-lucide="plus" class="w-4 h-4"></i>Registrar pagamento</button>
+            </div>
+
             <div class="mt-5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
               <p class="font-semibold text-slate-700 text-sm flex items-center gap-2 mb-3"><i data-lucide="shield-alert" class="w-4 h-4 text-slate-400"></i>Custos de bastidores <span class="font-normal text-slate-400">(não aparecem para o cliente)</span></p>
               <div class="grid grid-cols-2 gap-4">
@@ -815,11 +830,14 @@ Este documento registra as condições da OS e não pretende afastar direitos as
             bruto += Number(os.totalPagar || 0);
             custos += (Number(os.custoPecas || 0) + Number(os.custoFrete || 0));
             qtd++;
-            recebido += Number(os.valorPago || 0);
             aReceber += Number(os.valorPendente || 0);
         }
     });
 
+    ordensCache.forEach(os => (os.pagamentos || []).forEach(p => {
+        const d = new Date(p.data);
+        if (d >= inicio && d <= fim) recebido += Number(p.valor || 0);
+    }));
     document.getElementById('fin-bruto').textContent = money(bruto);
     document.getElementById('fin-custos').textContent = money(custos);
     document.getElementById('fin-liquido').textContent = money(bruto - custos);
@@ -900,9 +918,45 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     renderPhotoInputs();
   };
 
+  let pagamentosAtuais = [];
+  const totalPago = () => pagamentosAtuais.reduce((soma, p) => soma + Number(p.valor || 0), 0);
+
+  function renderPagamentos(){
+    document.getElementById('pagamentos-lista').innerHTML = pagamentosAtuais.map((p, i) => `
+      <div class="flex items-center gap-3 bg-slate-50 rounded-xl border border-slate-200 px-3 py-2.5">
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold text-sm">${money(p.valor)} <span class="font-normal text-slate-500">· ${esc(p.forma || 'Não informado')}</span></p>
+          <p class="text-xs text-slate-400">${new Date(p.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
+        </div>
+        <button type="button" onclick="removerPagamento(${i})" aria-label="Remover pagamento" class="w-10 h-10 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+      </div>`).join('') || '<p class="text-sm text-slate-500">Nenhum pagamento registrado ainda.</p>';
+    icons();
+  }
+
+  window.adicionarPagamento = function(){
+    const valor = Number(document.getElementById('pag-valor').value || 0);
+    const forma = document.getElementById('pag-forma').value;
+    const total = Math.max(0, num('os-valor-final') - num('os-desconto'));
+    if(!(valor > 0)) return alert('Digite o valor recebido.');
+    const falta = total - totalPago();
+    if(valor > falta && !confirm(`Esse valor é maior que o que falta (${money(Math.max(0, falta))}). Registrar mesmo assim?`)) return;
+    pagamentosAtuais.push({ valor, forma, data: new Date().toISOString() });
+    document.getElementById('pag-valor').value = '';
+    renderPagamentos();
+    calcFinance();
+  };
+
+  window.removerPagamento = function(i){
+    if(!confirm('Remover este pagamento?')) return;
+    pagamentosAtuais.splice(i, 1);
+    renderPagamentos();
+    calcFinance();
+  };
+
   function calcFinance(){
     const total = Math.max(0, num('os-valor-final') - num('os-desconto'));
-    const pago = num('os-pago');
+    const pago = totalPago();
+    document.getElementById('os-pago').value = pago;
     const pend = Math.max(0, total - pago);
     document.getElementById('os-total').value = money(total);
     document.getElementById('os-pendente').value = money(pend);
@@ -913,7 +967,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     else sit.value='Pendente';
   }
 
-  ['os-orcamento','os-valor-final','os-desconto','os-pago'].forEach(id=>{
+  ['os-orcamento','os-valor-final','os-desconto'].forEach(id=>{
     document.getElementById(id).addEventListener('input',calcFinance);
   });
 
@@ -1005,7 +1059,13 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-table-body').innerHTML = '';
     try{
       const snap = await getDocs(query(collection(db,'ordens'),orderBy('atualizadoEm','desc')));
-      ordensCache = snap.docs.map(d=>({idDoc:d.id,...d.data()}));
+      ordensCache = snap.docs.map(d=>{
+        const o = {idDoc:d.id,...d.data()};
+        if(!o.pagamentos) o.pagamentos = Number(o.valorPago||0) > 0
+          ? [{valor:Number(o.valorPago), forma:o.formaPagamento||'', data:o.atualizadoEm||o.criadoEm, legado:true}]
+          : [];
+        return o;
+      });
       loading.style.display = 'none';
       renderResumo();
       renderFiltros();
@@ -1018,7 +1078,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   };
 
   function getFormData(){
-    const final = num('os-valor-final'), desconto=num('os-desconto'), total=Math.max(0,final-desconto), pago=num('os-pago');
+    const final = num('os-valor-final'), desconto=num('os-desconto'), total=Math.max(0,final-desconto), pago=totalPago();
     return {
       nome: document.getElementById('os-nome').value.trim(),
       telefone: document.getElementById('os-telefone').value.trim(),
@@ -1036,6 +1096,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       desconto,
       totalPagar: total,
       valorPago: pago,
+      pagamentos: pagamentosAtuais,
       valorPendente: Math.max(0,total-pago),
       formaPagamento: document.getElementById('os-pagamento').value,
       situacaoPagamento: document.getElementById('os-situacao-pagamento').value,
@@ -1108,7 +1169,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-custo-pecas').value=os.custoPecas||0; document.getElementById('os-custo-frete').value=os.custoFrete||0;
     document.getElementById('modal-title').textContent='Editar ordem de serviço'; document.getElementById('modal-os-id').textContent='ID: '+id;
     document.getElementById('document-section').classList.remove('hidden'); document.getElementById('btn-doc-nova').classList.add('hidden');
-    currentOS={...os}; situacaoManual=false; resetPhotoState(os); calcFinance();
+    currentOS={...os}; situacaoManual=false; resetPhotoState(os);
+    pagamentosAtuais=[...(os.pagamentos||[])]; renderPagamentos(); calcFinance();
 
     document.getElementById('os-modal').style.display='flex';
     icons();
@@ -1216,7 +1278,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-custo-pecas').value=0; document.getElementById('os-custo-frete').value=0;
     document.getElementById('modal-title').textContent='Nova ordem de serviço';document.getElementById('modal-os-id').textContent='';
     document.getElementById('document-section').classList.add('hidden');document.getElementById('btn-doc-nova').classList.remove('hidden');
-    signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); situacaoManual=false; calcFinance(); currentOS=null;
+    signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); situacaoManual=false;
+    pagamentosAtuais=[]; renderPagamentos(); calcFinance(); currentOS=null;
     document.getElementById('os-modal').style.display='flex';
     icons();
   };
@@ -1294,7 +1357,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       <div class="whitespace-normal text-[9px] leading-[1.2] text-justify text-slate-700">${terms}</div>
 
       <h2 class="font-bold uppercase border-b pb-1 mt-3 mb-1 text-[11px] sm:text-xs">5. Informações do Serviço</h2>
-      <p class="text-[11px] sm:text-xs"><b>Status:</b> ${esc(d.status)} &nbsp;&nbsp; <b>Total:</b> ${money(d.totalPagar)} &nbsp;&nbsp; <b>Pago:</b> ${money(d.valorPago)} &nbsp;&nbsp; <b>Pendente:</b> ${money(d.valorPendente)} &nbsp;&nbsp; <b>Forma:</b> ${esc(d.formaPagamento||'Não informado')}</p>
+      <p class="text-[11px] sm:text-xs"><b>Status:</b> ${esc(d.status)} &nbsp;&nbsp; <b>Total:</b> ${money(d.totalPagar)} &nbsp;&nbsp; <b>Pago:</b> ${money(d.valorPago)} &nbsp;&nbsp; <b>Pendente:</b> ${money(d.valorPendente)} &nbsp;&nbsp; <b>Forma:</b> ${esc(d.formaPagamento||'Não informado')}</p>${(d.pagamentos||[]).length?`<p class="text-[10px] mt-1"><b>Pagamentos:</b> ${(d.pagamentos||[]).map(p=>`${new Date(p.data).toLocaleDateString('pt-BR')} ${esc(p.forma||'')} ${money(p.valor)}`).join(' · ')}</p>`:''}
 
       <p class="mt-3 text-[9px] text-slate-500 text-center">Este documento registra as informações e o aceite relacionados à presente Ordem de Serviço.</p>
       <div class="grid grid-cols-2 gap-8 mt-4">
