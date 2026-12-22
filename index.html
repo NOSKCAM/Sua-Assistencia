@@ -287,23 +287,27 @@
                 <input type="text" id="wpp-nome" class="field" placeholder="Ex.: João Silva">
               </div>
               <div>
-                <label class="label" for="wpp-aparelho">Aparelho</label>
-                <input type="text" id="wpp-aparelho" class="field" placeholder="Ex.: iPhone 11">
+                <label class="label">Aparelho</label>
+                <button type="button" onclick="openPicker('wpp')" class="field text-left flex items-center justify-between gap-2">
+                  <span id="wpp-aparelho-resumo" class="truncate text-slate-400">Escolher marca e modelo</span>
+                  <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                </button>
+                <input type="hidden" id="wpp-aparelho">
               </div>
               <div class="border-t border-slate-100 pt-4">
                 <div class="flex items-center justify-between mb-2">
-                  <label class="flex items-center gap-2 text-sm font-semibold text-slate-600"><input type="checkbox" id="wpp-usar-itens" checked class="w-5 h-5 accent-blue-600">Itens, peças e serviços</label>
+                  <div class="flex items-center justify-between gap-3 mb-1.5"><span class="text-sm font-semibold text-slate-600">Itens, peças e serviços</span><select id="wpp-modo-itens" class="field w-auto min-h-[40px] py-1.5 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
                   <button type="button" onclick="adicionarItemWpp()" class="btn btn-sm btn-ghost text-brand"><i data-lucide="plus" class="w-4 h-4"></i>Item</button>
                 </div>
                 <div id="wpp-itens-container" class="space-y-2"></div>
               </div>
               <div class="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
                 <div>
-                  <label class="flex items-center gap-2 text-sm font-semibold text-slate-600 mb-1.5"><input type="checkbox" id="wpp-usar-frete" checked class="w-5 h-5 accent-blue-600">Frete</label>
+                  <div class="flex items-center justify-between gap-3 mb-1.5"><span class="text-sm font-semibold text-slate-600">Frete</span><select id="wpp-modo-frete" class="field w-auto min-h-[40px] py-1.5 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
                   <input type="number" id="wpp-frete" class="field" placeholder="0,00" step="0.01" inputmode="decimal">
                 </div>
                 <div>
-                  <label class="flex items-center gap-2 text-sm font-semibold text-slate-600 mb-1.5"><input type="checkbox" id="wpp-usar-mao" checked class="w-5 h-5 accent-blue-600">Mão de obra</label>
+                  <div class="flex items-center justify-between gap-3 mb-1.5"><span class="text-sm font-semibold text-slate-600">Mão de obra</span><select id="wpp-modo-mao" class="field w-auto min-h-[40px] py-1.5 text-sm"><option value="mostrar">Mostrar no recibo</option><option value="somar">Somar sem mostrar</option><option value="nao">Não incluir</option></select></div>
                   <input type="number" id="wpp-mao-obra" class="field" placeholder="0,00" step="0.01" inputmode="decimal">
                 </div>
               </div>
@@ -761,37 +765,39 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   window.gerarTextoWhatsApp = function() {
     const nome = document.getElementById('wpp-nome').value.trim();
     const aparelho = document.getElementById('wpp-aparelho').value.trim();
-    const usarItens = document.getElementById('wpp-usar-itens').checked;
-    const usarFrete = document.getElementById('wpp-usar-frete').checked;
-    const usarMao = document.getElementById('wpp-usar-mao').checked;
+    const modoItens = document.getElementById('wpp-modo-itens').value;
+    const modoFrete = document.getElementById('wpp-modo-frete').value;
+    const modoMao = document.getElementById('wpp-modo-mao').value;
     const soTotal = document.getElementById('wpp-so-total').checked;
-    const frete = usarFrete ? (parseFloat(document.getElementById('wpp-frete').value) || 0) : 0;
-    const maoObra = usarMao ? (parseFloat(document.getElementById('wpp-mao-obra').value) || 0) : 0;
+    const frete = parseFloat(document.getElementById('wpp-frete').value) || 0;
+    const maoObra = parseFloat(document.getElementById('wpp-mao-obra').value) || 0;
 
-    let totalItens = 0;
     const linhasItens = [];
-    if (usarItens) {
-      const valores = document.querySelectorAll('.wpp-item-valor');
-      document.querySelectorAll('.wpp-item-desc').forEach((d, i) => {
-        const val = parseFloat(valores[i].value) || 0;
-        const desc = d.value.trim();
-        if (desc) { linhasItens.push(`- ${desc}: R$ ${val.toFixed(2)}`); totalItens += val; }
-      });
-    }
+    let totalItens = 0;
+    const valores = document.querySelectorAll('.wpp-item-valor');
+    document.querySelectorAll('.wpp-item-desc').forEach((d, i) => {
+      const val = parseFloat(valores[i].value) || 0;
+      const desc = d.value.trim();
+      if (desc) { linhasItens.push(`- ${desc}: R$ ${val.toFixed(2)}`); totalItens += val; }
+    });
+
+    // Soma: só entra no total o que não está como "Não incluir"
+    const somaCalculada =
+      (modoItens !== 'nao' ? totalItens : 0) +
+      (modoFrete !== 'nao' ? frete : 0) +
+      (modoMao !== 'nao' ? maoObra : 0);
     const totalDigitado = document.getElementById('wpp-total-manual').value.trim();
-    const totalGeral = totalDigitado !== '' ? (parseFloat(totalDigitado) || 0) : totalItens + frete + maoObra;
+    const totalGeral = totalDigitado !== '' ? (parseFloat(totalDigitado) || 0) : somaCalculada;
 
     let texto = `*ORÇAMENTO / RECIBO - MACKSON TECH*\n\n`;
     if (nome) texto += `*Cliente:* ${nome}\n`;
     if (aparelho) texto += `*Aparelho:* ${aparelho}\n`;
-    if (soTotal) {
-      texto += `\n*VALOR TOTAL:* *R$ ${totalGeral.toFixed(2)}*\n`;
-    } else {
-      if (linhasItens.length) texto += `\n*Itens / Serviços:*\n${linhasItens.join('\n')}\n`;
-      if (frete > 0) texto += `\n*Frete:* R$ ${frete.toFixed(2)}\n`;
-      if (maoObra > 0) texto += `*Mão de Obra:* R$ ${maoObra.toFixed(2)}\n`;
-      texto += `\n*VALOR TOTAL:* *R$ ${totalGeral.toFixed(2)}*\n`;
+    if (!soTotal) {
+      if (modoItens === 'mostrar' && linhasItens.length) texto += `\n*Itens / Serviços:*\n${linhasItens.join('\n')}\n`;
+      if (modoFrete === 'mostrar' && frete > 0) texto += `\n*Frete:* R$ ${frete.toFixed(2)}\n`;
+      if (modoMao === 'mostrar' && maoObra > 0) texto += `\n*Mão de Obra:* R$ ${maoObra.toFixed(2)}\n`;
     }
+    texto += `\n*VALOR TOTAL:* *R$ ${totalGeral.toFixed(2)}*\n`;
     texto += `\nObrigado pela preferência!`;
 
     document.getElementById('wpp-texto-gerado').value = texto;
@@ -837,6 +843,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
     document.getElementById('wpp-nome').value = os.nome || '';
     document.getElementById('wpp-aparelho').value = os.aparelho || '';
+    atualizarResumoWpp();
 
     document.getElementById('wpp-itens-container').innerHTML = '';
 
@@ -1507,6 +1514,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let modelosCache = [];
   let marcaAtiva = 'Todas';
   let pickerLista = [];
+  let pickerDestino = 'os';
   let fotoNovo = '';
   let fotoEnviada = '';
   const emBusca = new Set();
@@ -1682,7 +1690,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     }
   }
 
-  window.openPicker = function(){
+  window.openPicker = function(destino = 'os'){
+    pickerDestino = destino;
     marcaAtiva = 'Todas';
     document.getElementById('picker-busca').value = '';
     document.getElementById('marcas-lista').innerHTML =
@@ -1700,10 +1709,24 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   };
 
   function selecionarModelo(marca, nome){
+    if (pickerDestino === 'wpp'){
+      document.getElementById('wpp-aparelho').value = `${marca} ${nome}`;
+      atualizarResumoWpp();
+      closePicker();
+      return;
+    }
     document.getElementById('os-marca').value = marca;
     document.getElementById('os-aparelho').value = nome;
     atualizarResumoAparelho();
     closePicker();
+  }
+
+  function atualizarResumoWpp(){
+    const valor = document.getElementById('wpp-aparelho').value;
+    const el = document.getElementById('wpp-aparelho-resumo');
+    el.textContent = valor || 'Escolher marca e modelo';
+    el.classList.toggle('text-slate-400', !valor);
+    el.classList.toggle('text-ink', !!valor);
   }
 
   function atualizarResumoAparelho(){
