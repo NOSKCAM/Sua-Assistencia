@@ -1467,7 +1467,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let fotoNovo = '';
   let fotoEnviada = '';
   const emBusca = new Set();
-  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos2') || '{}');
+  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos3') || '{}');
   const chaveModelo = (marca, nome) => `${marca}|${nome}`.toLowerCase();
   const pickerAberto = () => document.getElementById('picker-modal').style.display === 'flex';
 
@@ -1491,34 +1491,64 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     return costas + frente - Math.abs(info.height / info.width - 1.4) + Math.min(info.width, 1200) / 10000;
   };
 
+  const tokens = txt => txt.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  // Variações que mudam o modelo: "iPhone 11" não pode casar com "iPhone 11 Pro"
+  const VARIACOES = ['pro','max','plus','mini','ultra','fe','lite','se','xr','xs','power','note','e'];
+
+  // O título precisa trazer o nome do modelo exatamente, em sequência
+  function contemModelo(titulo, nome){
+    const t = tokens(titulo), m = tokens(nome);
+    for (let i = 0; i + m.length <= t.length; i++){
+      if (!m.every((w, j) => t[i + j] === w)) continue;
+      const proximo = t[i + m.length];
+      if (!proximo || !VARIACOES.includes(proximo) || m.includes(proximo)) return true;
+    }
+    return false;
+  }
+
+  async function consultaCommons(params){
+    const qs = new URLSearchParams({ action: 'query', prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: '480', format: 'json', origin: '*', ...params });
+    const data = await (await fetch('https://commons.wikimedia.org/w/api.php?' + qs)).json();
+    return Object.values(data.query?.pages || {}).map(p => ({ titulo: p.title || '', info: p.imageinfo?.[0] }));
+  }
+
+  const PROIBIDAS = /logo|icon|svg|diagram|schematic|chart|map|sketch|drawing|wallpaper|screenshot|poster|box|package|packaging|case|cover|hand|person|man|woman|front|frente/i;
+
   // Foto pela API pública da Wikimedia Commons (licença livre, sem chave).
   // Só guarda no navegador; nunca grava no banco de dados.
   async function buscarFotoModelo(marca, nome){
     const chave = chaveModelo(marca, nome);
     if (fotoCache[chave] !== undefined) return fotoCache[chave];
-    const normaliza = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const palavras = nome.split(/\s+/).map(normaliza).filter(w => w.length > 3 || /\d/.test(w));
-    const proibidas = /logo|icon|svg|diagram|schematic|chart|map|sketch|drawing|wallpaper|screenshot|poster|box|package|case|cover|hand|person|man|woman/i;
-    const consulta = async termo => {
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(termo)}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=480&format=json&origin=*`;
-      const data = await (await fetch(url)).json();
-      return Object.values(data.query?.pages || {})
-        .map(p => ({ titulo: p.title || '', info: p.imageinfo?.[0] }))
-        .filter(({ titulo, info }) => info
-          && ['image/jpeg', 'image/png', 'image/webp'].includes(info.mime)
-          && info.width >= 400 && info.height >= 400
-          && info.height >= info.width * 0.9
-          && !proibidas.test(titulo)
-          && palavras.every(w => normaliza(titulo).includes(w)));
-    };
+
+    const valido = ({ titulo, info }) => info
+      && ['image/jpeg', 'image/png', 'image/webp'].includes(info.mime)
+      && info.width >= 400 && info.height >= 400
+      && info.height >= info.width * 0.9
+      && !PROIBIDAS.test(titulo)
+      && contemModelo(titulo, nome);
+
+    const unicos = lista => [...new Map(lista.map(x => [x.titulo, x])).values()].filter(valido);
+
     try{
-      // 1ª tentativa: fotos das costas; 2ª: qualquer foto do modelo
-      let candidatos = await consulta(`${marca} ${nome} back filetype:bitmap`);
-      if (!candidatos.length) candidatos = await consulta(`${marca} ${nome} phone filetype:bitmap`);
+      // 1) Categorias da Commons, organizadas por modelo
+      const nomeCat = nome.replace(/^iphone/i, 'IPhone');
+      const categorias = [...new Set([`${marca} ${nome}`, nomeCat, `${marca} ${nomeCat}`].map(c => c.trim()))];
+      let lista = [];
+      for (const cat of categorias){
+        lista = lista.concat(await consultaCommons({ generator: 'categorymembers', gcmtitle: 'Category:' + cat, gcmtype: 'file', gcmlimit: '50' }).catch(() => []));
+      }
+      let candidatos = unicos(lista);
+
+      // 2) Busca por texto, só se as categorias não tiverem nada
+      if (!candidatos.length){
+        const busca = await consultaCommons({ generator: 'search', gsrnamespace: '6', gsrlimit: '30', gsrsearch: `${marca} ${nome} filetype:bitmap` }).catch(() => []);
+        candidatos = unicos(busca);
+      }
+
       const melhor = candidatos.sort((a, b) => pontuaFoto(b.info, b.titulo) - pontuaFoto(a.info, a.titulo))[0];
       const achada = melhor ? melhor.info.thumburl : '';
       fotoCache[chave] = achada;
-      localStorage.setItem('fotosModelos2', JSON.stringify(fotoCache));
+      localStorage.setItem('fotosModelos3', JSON.stringify(fotoCache));
       return achada;
     }catch(e){
       console.warn('Não foi possível buscar a foto', e);
