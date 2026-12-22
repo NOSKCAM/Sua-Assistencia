@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#165EF0">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Mackson OS">
   <title>Mackson Technology OS</title>
@@ -94,6 +97,10 @@
     .side-btn:hover { background: #f1f5f9; }
     .side-btn.is-active { background: #eaf1ff; color: #165EF0; }
 
+    .modelo-card { display: flex; flex-direction: column; gap: .375rem; text-align: left; padding: .5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+    .modelo-card:active { background: #f8fafc; }
+    .modelo-foto { aspect-ratio: 4 / 3; width: 100%; border-radius: .75rem; background: #f8fafc; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .modelo-foto img { width: 100%; height: 100%; object-fit: contain; }
     .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
     @media print {
@@ -156,7 +163,8 @@
         </div>
       </div>
       <nav class="flex-1 p-4 space-y-1.5">
-        <button onclick="showSection('ordens')" data-nav="ordens" class="side-btn is-active"><i data-lucide="file-text" class="w-5 h-5"></i><span>Ordens de Serviço</span></button>
+        <button onclick="showSection('inicio')" data-nav="inicio" class="side-btn is-active"><i data-lucide="house" class="w-5 h-5"></i><span>Início</span></button>
+        <button onclick="showSection('ordens')" data-nav="ordens" class="side-btn"><i data-lucide="file-text" class="w-5 h-5"></i><span>Ordens de Serviço</span></button>
         <button onclick="showSection('recibo')" data-nav="recibo" class="side-btn"><i data-lucide="message-square" class="w-5 h-5"></i><span>Recibo WhatsApp</span></button>
         <button onclick="showSection('financeiro')" data-nav="financeiro" class="side-btn"><i data-lucide="pie-chart" class="w-5 h-5"></i><span>Financeiro e lucros</span></button>
         <button onclick="showSection('termos')" data-nav="termos" class="side-btn"><i data-lucide="file-cog" class="w-5 h-5"></i><span>Termos e condições</span></button>
@@ -169,7 +177,8 @@
 
     <!-- NAVEGAÇÃO INFERIOR (celular) -->
     <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom">
-      <button onclick="showSection('ordens')" data-nav="ordens" class="tab-btn is-active"><i data-lucide="file-text" class="w-5 h-5"></i>Ordens</button>
+      <button onclick="showSection('inicio')" data-nav="inicio" class="tab-btn is-active"><i data-lucide="house" class="w-5 h-5"></i>Início</button>
+      <button onclick="showSection('ordens')" data-nav="ordens" class="tab-btn"><i data-lucide="file-text" class="w-5 h-5"></i>Ordens</button>
       <button onclick="showSection('recibo')" data-nav="recibo" class="tab-btn"><i data-lucide="message-square" class="w-5 h-5"></i>Recibo</button>
       <button onclick="showSection('financeiro')" data-nav="financeiro" class="tab-btn"><i data-lucide="pie-chart" class="w-5 h-5"></i>Caixa</button>
       <button onclick="showSection('termos')" data-nav="termos" class="tab-btn"><i data-lucide="file-cog" class="w-5 h-5"></i>Termos</button>
@@ -177,8 +186,61 @@
 
     <main class="md:ml-64 pb-28 md:pb-12 min-h-[100dvh]">
 
+      <!-- INÍCIO -->
+      <section id="section-inicio">
+        <div class="px-4 pt-6 sm:px-8 sm:pt-8">
+          <p id="inicio-data" class="text-sm text-slate-500 capitalize"></p>
+          <h1 id="inicio-saudacao" class="font-display text-3xl sm:text-4xl font-bold tracking-tight mt-1">Bem-vindo.</h1>
+        </div>
+
+        <div class="px-4 sm:px-8 mt-6 grid gap-4 lg:grid-cols-5">
+          <div class="lg:col-span-3 bg-ink text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-900/10">
+            <div class="flex items-end justify-between gap-4">
+              <div>
+                <p class="text-sm text-slate-300">Em aberto na bancada</p>
+                <p id="inicio-abertas" class="font-display text-6xl font-bold leading-none mt-2">0</p>
+              </div>
+              <div class="text-right">
+                <p class="text-sm text-slate-300">A receber</p>
+                <p id="inicio-receber" class="font-display text-xl font-bold mt-1">R$ 0,00</p>
+              </div>
+            </div>
+            <div id="inicio-barra" class="mt-6 h-3 rounded-full overflow-hidden flex bg-white/10"></div>
+            <div id="inicio-legenda" class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4">
+            <div class="grid grid-cols-3 gap-3">
+              <button onclick="openModal()" class="rounded-2xl bg-brand text-white p-4 flex flex-col items-start gap-6 shadow-lg shadow-blue-500/25 active:scale-[.97] transition">
+                <i data-lucide="plus" class="w-6 h-6"></i><span class="font-semibold text-sm">Nova OS</span>
+              </button>
+              <button onclick="irBuscar()" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col items-start gap-6 active:scale-[.97] transition">
+                <i data-lucide="search" class="w-6 h-6 text-slate-700"></i><span class="font-semibold text-sm">Buscar</span>
+              </button>
+              <button onclick="showSection('recibo')" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col items-start gap-6 active:scale-[.97] transition">
+                <i data-lucide="message-square" class="w-6 h-6 text-slate-700"></i><span class="font-semibold text-sm">Recibo</span>
+              </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5">
+              <p class="text-sm text-slate-500">Faturamento do mês</p>
+              <p id="inicio-mes-valor" class="font-display text-2xl font-bold mt-1">R$ 0,00</p>
+              <p class="text-xs text-slate-400 mt-1"><span id="inicio-mes-qtd">0</span> OS atualizadas neste mês</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-8 mt-8 pb-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-bold text-lg flex items-center gap-2">Prontas para retirada <span id="inicio-prontas-qtd" class="pill bg-emerald-100 text-emerald-700">0</span></h2>
+            <button onclick="irParaStatus('Pronto')" class="text-sm font-semibold text-brand px-2 py-1">Ver todas</button>
+          </div>
+          <div id="inicio-prontas" class="grid gap-2 md:grid-cols-2"></div>
+        </div>
+      </section>
+
       <!-- ORDENS -->
-      <section id="section-ordens">
+      <section id="section-ordens" class="hidden">
         <div class="px-4 pt-5 sm:px-8 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Ordens de serviço</h1>
@@ -301,6 +363,18 @@
               <p class="text-xs text-blue-200 mt-1">Depois de abater os custos</p>
             </div>
           </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <p class="text-sm font-semibold text-slate-500">Recebido no período</p>
+              <h3 id="fin-recebido" class="font-display text-2xl font-bold mt-1 text-emerald-700">R$ 0,00</h3>
+              <p class="text-xs text-slate-400 mt-1">Dinheiro que já entrou</p>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <p class="text-sm font-semibold text-slate-500">A receber</p>
+              <h3 id="fin-a-receber" class="font-display text-2xl font-bold mt-1 text-red-600">R$ 0,00</h3>
+              <p class="text-xs text-slate-400 mt-1">Ainda falta cobrar</p>
+            </div>
+          </div>
           <p class="text-sm text-slate-500 text-right">Ordens no período: <span id="fin-qtd-os" class="font-semibold text-slate-800">0</span></p>
         </div>
       </section>
@@ -363,8 +437,15 @@
           <div>
             <h3 class="font-display font-semibold text-base flex items-center gap-2 mb-3"><i data-lucide="smartphone" class="w-4 h-4 text-brand"></i>Aparelho</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div><label class="label" for="os-marca">Marca <span class="hint">(opcional)</span></label><input id="os-marca" class="field"></div>
-              <div><label class="label" for="os-aparelho">Modelo *</label><input id="os-aparelho" required placeholder="Ex.: iPhone 11" class="field"></div>
+              <div class="sm:col-span-2">
+                <label class="label">Aparelho *</label>
+                <button type="button" onclick="openPicker()" class="field text-left flex items-center justify-between gap-2">
+                  <span id="aparelho-resumo" class="truncate text-slate-400">Escolher marca e modelo</span>
+                  <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                </button>
+                <input type="hidden" id="os-marca">
+                <input type="hidden" id="os-aparelho">
+              </div>
               <div><label class="label" for="os-imei">IMEI <span class="hint">(opcional)</span></label><input id="os-imei" inputmode="numeric" class="field"></div>
               <div><label class="label" for="os-serial">Número de série <span class="hint">(opcional)</span></label><input id="os-serial" class="field"></div>
               <div class="sm:col-span-2"><label class="label" for="os-defeito">Defeito ou relato *</label><textarea id="os-defeito" required rows="3" class="field"></textarea></div>
@@ -470,6 +551,44 @@
     </div>
   </div>
 
+  <!-- SELETOR DE APARELHO -->
+  <div id="picker-modal" class="fixed inset-0 z-[70] hidden bg-slate-900/50 items-stretch sm:items-center justify-center sm:p-6">
+    <div class="bg-white w-full h-[100dvh] sm:h-[85vh] sm:max-w-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 h-16 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
+        <h2 class="font-display font-bold text-lg">Escolher aparelho</h2>
+        <button onclick="closePicker()" aria-label="Fechar" class="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 space-y-4 safe-bottom">
+        <input id="picker-busca" type="search" placeholder="Buscar marca ou modelo" class="field">
+        <div id="picker-marcas" class="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4"></div>
+        <div id="picker-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+
+        <button type="button" onclick="togglePickerNovo()" class="btn btn-ghost w-full"><i data-lucide="plus" class="w-4 h-4"></i>Adicionar modelo que não está na lista</button>
+
+        <div id="picker-novo" class="hidden space-y-3 border border-slate-200 rounded-2xl p-4 bg-slate-50">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="novo-marca">Marca</label>
+              <input id="novo-marca" list="marcas-lista" placeholder="Ex.: Samsung" class="field">
+              <datalist id="marcas-lista"></datalist>
+            </div>
+            <div>
+              <label class="label" for="novo-nome">Modelo</label>
+              <input id="novo-nome" placeholder="Ex.: Galaxy A05" class="field">
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="buscarFotoNovo()" class="btn btn-sm btn-ghost"><i data-lucide="search" class="w-4 h-4"></i>Buscar foto</button>
+            <label class="btn btn-sm btn-ghost cursor-pointer"><i data-lucide="upload" class="w-4 h-4"></i>Enviar foto<input id="novo-foto-arquivo" type="file" accept="image/*" class="hidden"></label>
+          </div>
+          <div id="novo-foto-preview" class="modelo-foto h-32 hidden"></div>
+          <p id="novo-status" class="text-xs text-slate-500"></p>
+          <button type="button" onclick="salvarModeloNovo()" class="btn btn-primary w-full">Salvar modelo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- DOCUMENT PREVIEW -->
   <div id="document-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/70 items-center justify-center sm:p-4">
     <div class="bg-white w-full h-[100dvh] sm:h-auto sm:max-h-[94vh] sm:max-w-4xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
@@ -565,6 +684,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let currentOS = null;
   let termosAtuais = DEFAULT_TERMS;
   let filtroStatus = 'Todas';
+  let situacaoManual = false;
   const photoState = {};
   const signatures = { cliente:'', assistencia:'' };
   const signatureDirty = { cliente:false, assistencia:false };
@@ -581,7 +701,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   function icons(){ if(window.lucide) lucide.createIcons(); }
 
   window.showSection = function(section){
-    ['ordens','termos','financeiro','recibo'].forEach(s => {
+    ['inicio','ordens','termos','financeiro','recibo'].forEach(s => {
       document.getElementById('section-' + s).classList.toggle('hidden', section !== s);
     });
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('is-active', b.dataset.nav === section));
@@ -687,7 +807,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
         fim = new Date(valFim + 'T23:59:59');
     }
 
-    let bruto = 0, custos = 0, qtd = 0;
+    let bruto = 0, custos = 0, qtd = 0, recebido = 0, aReceber = 0;
 
     ordensCache.forEach(os => {
         let dataOS = new Date(os.atualizadoEm || os.criadoEm);
@@ -695,6 +815,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
             bruto += Number(os.totalPagar || 0);
             custos += (Number(os.custoPecas || 0) + Number(os.custoFrete || 0));
             qtd++;
+            recebido += Number(os.valorPago || 0);
+            aReceber += Number(os.valorPendente || 0);
         }
     });
 
@@ -702,6 +824,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('fin-custos').textContent = money(custos);
     document.getElementById('fin-liquido').textContent = money(bruto - custos);
     document.getElementById('fin-qtd-os').textContent = qtd;
+    document.getElementById('fin-recebido').textContent = money(recebido);
+    document.getElementById('fin-a-receber').textContent = money(aReceber);
   };
 
   /* ----- CORE DA APLICAÇÃO ----- */
@@ -783,6 +907,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-total').value = money(total);
     document.getElementById('os-pendente').value = money(pend);
     const sit = document.getElementById('os-situacao-pagamento');
+    if(situacaoManual) return;
     if(pago >= total && total > 0) sit.value='Pago';
     else if(pago > 0) sit.value='Parcialmente pago';
     else sit.value='Pendente';
@@ -793,6 +918,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   });
 
   document.getElementById('os-cpf').addEventListener('input',e=>e.target.value=formatCPF(e.target.value));
+  document.getElementById('os-situacao-pagamento').addEventListener('change',()=>{ situacaoManual = true; });
 
   /* ----- LISTA DE OS: busca, filtro por status e resumo ----- */
   function renderFiltros(){
@@ -829,7 +955,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const statusCls = statusColors[os.status] || 'bg-slate-100 text-slate-600';
     const pagamento = isPago
       ? '<span class="pill bg-emerald-100 text-emerald-700">Pago</span>'
-      : `<span class="text-xs font-semibold text-red-600">Falta ${money(os.valorPendente)}</span>`;
+      : (Number(os.totalPagar) > 0 ? `<span class="text-xs font-semibold text-red-600">Falta ${money(os.valorPendente)}</span>` : '');
 
     return `
       <article class="os-row" style="--stripe:${stripe}">
@@ -884,6 +1010,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       renderResumo();
       renderFiltros();
       renderLista();
+      renderInicio();
     }catch(e){
       console.error(e);
       loading.innerHTML = '<p class="text-red-600 text-sm p-6 text-center">Erro ao carregar. Verifique a conexão e as Security Rules do Firestore.</p>';
@@ -942,6 +1069,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   window.saveOS = async function(event){
     event.preventDefault();
+    if(!document.getElementById('os-aparelho').value){ alert('Escolha o aparelho antes de salvar.'); return; }
     const btn=document.getElementById('btn-salvar'); btn.disabled=true; btn.textContent='Salvando...';
     try{
       let id=document.getElementById('os-id').value;
@@ -970,7 +1098,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-id').value=id;
     document.getElementById('os-nome').value=os.nome||''; document.getElementById('os-telefone').value=os.telefone||'';
     document.getElementById('os-cpf').value=os.cpf||''; document.getElementById('os-marca').value=os.marca||'';
-    document.getElementById('os-aparelho').value=os.aparelho||''; document.getElementById('os-imei').value=os.imei||'';
+    document.getElementById('os-aparelho').value=os.aparelho||''; atualizarResumoAparelho(); document.getElementById('os-imei').value=os.imei||'';
     document.getElementById('os-serial').value=os.serial||''; document.getElementById('os-defeito').value=os.defeito||'';
     document.getElementById('os-estado').value=os.estadoFisico||''; document.getElementById('os-acessorios').value=os.acessorios||'';
     document.getElementById('os-status').value=os.status||'Recebido'; document.getElementById('os-orcamento').value=os.valorOrcamento||0;
@@ -980,7 +1108,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-custo-pecas').value=os.custoPecas||0; document.getElementById('os-custo-frete').value=os.custoFrete||0;
     document.getElementById('modal-title').textContent='Editar ordem de serviço'; document.getElementById('modal-os-id').textContent='ID: '+id;
     document.getElementById('document-section').classList.remove('hidden'); document.getElementById('btn-doc-nova').classList.add('hidden');
-    currentOS={...os}; resetPhotoState(os); calcFinance();
+    currentOS={...os}; situacaoManual=false; resetPhotoState(os); calcFinance();
 
     document.getElementById('os-modal').style.display='flex';
     icons();
@@ -1084,10 +1212,11 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   window.openModal = function(){
     document.getElementById('os-form').reset();document.getElementById('os-id').value='';
+    atualizarResumoAparelho();
     document.getElementById('os-custo-pecas').value=0; document.getElementById('os-custo-frete').value=0;
     document.getElementById('modal-title').textContent='Nova ordem de serviço';document.getElementById('modal-os-id').textContent='';
     document.getElementById('document-section').classList.add('hidden');document.getElementById('btn-doc-nova').classList.remove('hidden');
-    signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); calcFinance(); currentOS=null;
+    signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); situacaoManual=false; calcFinance(); currentOS=null;
     document.getElementById('os-modal').style.display='flex';
     icons();
   };
@@ -1206,6 +1335,264 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     }catch(e){ console.error(e); alert('Erro ao gerar documento no celular.'); }
   };
 
+  /* ----- INÍCIO ----- */
+  function renderInicio(){
+    const agora = new Date();
+    const hora = agora.getHours();
+    const saudacao = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+    document.getElementById('inicio-saudacao').textContent = `${saudacao}.`;
+    document.getElementById('inicio-data').textContent =
+      agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+    const abertas = ordensCache.filter(o => o.status !== 'Entregue').length;
+    const aReceber = ordensCache.reduce((soma, o) => soma + Number(o.valorPendente || 0), 0);
+    document.getElementById('inicio-abertas').textContent = abertas;
+    document.getElementById('inicio-receber').textContent = money(aReceber);
+
+    const contagem = Object.fromEntries(STATUS_LIST.map(s => [s, ordensCache.filter(o => o.status === s).length]));
+    const total = ordensCache.length;
+    document.getElementById('inicio-barra').innerHTML = total
+      ? STATUS_LIST.filter(s => contagem[s]).map(s =>
+          `<div title="${s}" style="width:${(contagem[s] / total * 100).toFixed(2)}%;background:${statusStripe[s]}"></div>`).join('')
+      : '';
+    document.getElementById('inicio-legenda').innerHTML = STATUS_LIST.map(s => `
+      <button type="button" onclick="irParaStatus('${s}')" class="flex items-center justify-between gap-2 rounded-xl bg-white/5 hover:bg-white/10 active:bg-white/15 px-3 py-2.5 text-left min-h-[44px]">
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${statusStripe[s]}"></span>
+          <span class="text-xs sm:text-sm truncate">${s}</span>
+        </span>
+        <span class="font-semibold text-sm">${contagem[s]}</span>
+      </button>`).join('');
+
+    const prontas = ordensCache.filter(o => o.status === 'Pronto');
+    document.getElementById('inicio-prontas-qtd').textContent = prontas.length;
+    document.getElementById('inicio-prontas').innerHTML = prontas.slice(0, 6).map(o => `
+      <div class="flex items-center gap-3 bg-white rounded-2xl border border-slate-200 p-3">
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold truncate">${esc(o.nome)}</p>
+          <p class="text-xs text-slate-500 truncate">${esc(o.aparelho)}</p>
+        </div>
+        <button onclick="sendWhatsApp('${esc(o.telefone)}','${esc(o.nome)}','${esc(o.aparelho)}','${esc(o.status)}')"
+          class="btn btn-sm btn-ghost text-emerald-700 flex-shrink-0"><i data-lucide="message-circle" class="w-4 h-4"></i>Avisar</button>
+      </div>`).join('') || '<p class="md:col-span-2 text-sm text-slate-500 bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">Nenhum aparelho pronto agora.</p>';
+
+    const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
+    const doMes = ordensCache.filter(o => new Date(o.atualizadoEm || o.criadoEm) >= inicioMes);
+    document.getElementById('inicio-mes-valor').textContent = money(doMes.reduce((soma, o) => soma + Number(o.totalPagar || 0), 0));
+    document.getElementById('inicio-mes-qtd').textContent = doMes.length;
+    icons();
+  }
+
+  window.irParaStatus = function(status){ setFiltro(status); showSection('ordens'); };
+  window.irBuscar = function(){
+    setFiltro('Todas');
+    showSection('ordens');
+    document.getElementById('os-busca').focus();
+  };
+
+  /* ----- CATÁLOGO DE APARELHOS ----- */
+  const MODELOS_SEED = {
+    'Apple': ['iPhone 8','iPhone X','iPhone XR','iPhone 11','iPhone 11 Pro','iPhone 12','iPhone 12 Pro','iPhone 13','iPhone 13 Pro','iPhone 14','iPhone 14 Pro','iPhone 15','iPhone 15 Pro','iPhone 16','iPhone 16 Pro'],
+    'Samsung': ['Galaxy A14','Galaxy A15','Galaxy A25','Galaxy A34','Galaxy A54','Galaxy A55','Galaxy S21','Galaxy S22','Galaxy S23','Galaxy S24','Galaxy Z Flip 5','Galaxy Z Fold 5'],
+    'Xiaomi': ['Redmi Note 12','Redmi Note 13','Redmi 12C','Poco X6','Xiaomi 13'],
+    'Motorola': ['Moto G54','Moto G84','Moto G73','Moto E13','Edge 40'],
+    'Realme': ['Realme C55','Realme 11']
+  };
+  let modelosCache = [];
+  let marcaAtiva = 'Todas';
+  let pickerLista = [];
+  let fotoNovo = '';
+  const emBusca = new Set();
+  const fotoCache = JSON.parse(localStorage.getItem('fotosModelos') || '{}');
+  const chaveModelo = (marca, nome) => `${marca}|${nome}`.toLowerCase();
+  const pickerAberto = () => document.getElementById('picker-modal').style.display === 'flex';
+
+  function todosModelos(){
+    const mapa = new Map();
+    Object.entries(MODELOS_SEED).forEach(([marca, nomes]) =>
+      nomes.forEach(nome => mapa.set(chaveModelo(marca, nome), { marca, nome })));
+    modelosCache.forEach(m => {
+      const k = chaveModelo(m.marca, m.nome);
+      mapa.set(k, { ...mapa.get(k), ...m });
+    });
+    return [...mapa.values()].sort((a, b) =>
+      a.marca.localeCompare(b.marca, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+  }
+
+  // Foto pela API pública da Wikimedia Commons (licença livre, sem chave)
+  async function buscarFotoModelo(marca, nome){
+    const chave = chaveModelo(marca, nome);
+    if (fotoCache[chave] !== undefined) return fotoCache[chave];
+    try{
+      const termo = encodeURIComponent(`${marca} ${nome} smartphone`);
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch=${termo}&prop=imageinfo&iiprop=url&iiurlwidth=480&format=json&origin=*`;
+      const data = await (await fetch(url)).json();
+      const paginas = Object.values(data.query?.pages || {}).sort((a, b) => a.index - b.index);
+      const achada = paginas.map(p => p.imageinfo?.[0]?.thumburl).find(Boolean) || '';
+      fotoCache[chave] = achada;
+      localStorage.setItem('fotosModelos', JSON.stringify(fotoCache));
+      return achada;
+    }catch(e){
+      console.warn('Não foi possível buscar a foto', e);
+      return '';
+    }
+  }
+
+  async function carregarModelos(){
+    try{
+      const snap = await getDocs(collection(db, 'modelos'));
+      modelosCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }catch(e){
+      console.warn('Modelos salvos não carregaram; usando a lista padrão.', e);
+    }
+  }
+
+  function renderMarcas(){
+    const marcas = ['Todas', ...new Set(todosModelos().map(m => m.marca))];
+    document.getElementById('picker-marcas').innerHTML = marcas.map(m =>
+      `<button type="button" onclick="setMarcaPicker('${esc(m)}')" class="chip ${m === marcaAtiva ? 'is-active' : ''}">${esc(m)}</button>`
+    ).join('');
+  }
+
+  window.setMarcaPicker = function(m){ marcaAtiva = m; renderPicker(); buscarFotosPendentes(); };
+
+  function renderPicker(){
+    renderMarcas();
+    const q = document.getElementById('picker-busca').value.trim().toLowerCase();
+    pickerLista = todosModelos().filter(m =>
+      (marcaAtiva === 'Todas' || m.marca === marcaAtiva) &&
+      (!q || `${m.marca} ${m.nome}`.toLowerCase().includes(q)));
+    const grid = document.getElementById('picker-grid');
+    grid.innerHTML = pickerLista.map((m, i) => {
+      const k = chaveModelo(m.marca, m.nome);
+      const foto = m.foto || fotoCache[k] || '';
+      return `<button type="button" onclick="escolherModeloIdx(${i})" data-key="${esc(k)}" class="modelo-card">
+        <div class="modelo-foto">${foto
+          ? `<img src="${esc(foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+          : `<i data-lucide="smartphone" class="w-8 h-8 text-slate-300"></i>`}</div>
+        <span class="text-xs text-slate-400">${esc(m.marca)}</span>
+        <span class="font-semibold text-sm leading-tight">${esc(m.nome)}</span>
+      </button>`;
+    }).join('') || '<p class="col-span-full text-sm text-slate-500 text-center py-8">Nenhum modelo encontrado. Use “Adicionar modelo” abaixo.</p>';
+    icons();
+  }
+
+  // Busca fotos dos modelos que ainda não têm imagem, uma a uma, e atualiza só o card
+  async function buscarFotosPendentes(){
+    const pendentes = pickerLista.filter(m => !m.foto && fotoCache[chaveModelo(m.marca, m.nome)] === undefined).slice(0, 15);
+    for (const m of pendentes){
+      const k = chaveModelo(m.marca, m.nome);
+      if (!pickerAberto() || emBusca.has(k)) continue;
+      emBusca.add(k);
+      const foto = await buscarFotoModelo(m.marca, m.nome);
+      emBusca.delete(k);
+      const slot = document.querySelector(`[data-key="${CSS.escape(k)}"] .modelo-foto`);
+      if (foto && slot) slot.innerHTML = `<img src="${esc(foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+    }
+  }
+
+  window.openPicker = function(){
+    marcaAtiva = 'Todas';
+    document.getElementById('picker-busca').value = '';
+    document.getElementById('marcas-lista').innerHTML =
+      [...new Set(todosModelos().map(m => m.marca))].map(m => `<option value="${esc(m)}">`).join('');
+    renderPicker();
+    document.getElementById('picker-modal').style.display = 'flex';
+    buscarFotosPendentes();
+  };
+
+  window.closePicker = function(){ document.getElementById('picker-modal').style.display = 'none'; };
+
+  window.escolherModeloIdx = function(i){
+    const m = pickerLista[i];
+    if(m) selecionarModelo(m.marca, m.nome);
+  };
+
+  function selecionarModelo(marca, nome){
+    document.getElementById('os-marca').value = marca;
+    document.getElementById('os-aparelho').value = nome;
+    atualizarResumoAparelho();
+    closePicker();
+  }
+
+  function atualizarResumoAparelho(){
+    const marca = document.getElementById('os-marca').value;
+    const nome = document.getElementById('os-aparelho').value;
+    const el = document.getElementById('aparelho-resumo');
+    el.textContent = nome ? `${marca ? marca + ' ' : ''}${nome}` : 'Escolher marca e modelo';
+    el.classList.toggle('text-slate-400', !nome);
+    el.classList.toggle('text-ink', !!nome);
+  }
+
+  window.togglePickerNovo = function(){
+    document.getElementById('picker-novo').classList.toggle('hidden');
+    icons();
+  };
+
+  function setNovoStatus(texto){ document.getElementById('novo-status').textContent = texto; }
+
+  function mostrarFotoNovo(url){
+    const box = document.getElementById('novo-foto-preview');
+    box.innerHTML = url ? `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer">` : '';
+    box.classList.toggle('hidden', !url);
+  }
+
+  window.buscarFotoNovo = async function(){
+    const marca = document.getElementById('novo-marca').value.trim();
+    const nome = document.getElementById('novo-nome').value.trim();
+    if(!nome) return setNovoStatus('Digite o modelo antes de buscar a foto.');
+    setNovoStatus('Buscando foto...');
+    fotoNovo = await buscarFotoModelo(marca, nome);
+    mostrarFotoNovo(fotoNovo);
+    setNovoStatus(fotoNovo ? 'Foto encontrada. Confira antes de salvar.' : 'Não achei foto. Envie uma foto ou salve sem ela.');
+  };
+
+  document.getElementById('novo-foto-arquivo').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if(!file) return;
+    setNovoStatus('Enviando foto...');
+    try{
+      const path = `modelos/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, '_')}`;
+      const snap = await uploadBytes(ref(storage, path), file);
+      fotoNovo = await getDownloadURL(snap.ref);
+      mostrarFotoNovo(fotoNovo);
+      setNovoStatus('Foto enviada.');
+    }catch(err){
+      console.error(err);
+      setNovoStatus('Não consegui enviar a foto. Verifique as regras do Storage.');
+    }
+  });
+
+  window.salvarModeloNovo = async function(){
+    const marca = document.getElementById('novo-marca').value.trim();
+    const nome = document.getElementById('novo-nome').value.trim();
+    if(!marca || !nome) return setNovoStatus('Preencha a marca e o modelo.');
+    const existente = todosModelos().find(m => chaveModelo(m.marca, m.nome) === chaveModelo(marca, nome));
+    if(existente) return selecionarModelo(existente.marca, existente.nome);
+
+    setNovoStatus('Salvando modelo...');
+    try{
+      const dados = {
+        marca, nome, foto: fotoNovo || '', origem: 'manual',
+        criadoEm: new Date().toISOString(), criadoPor: auth.currentUser?.uid || null
+      };
+      const refDoc = await addDoc(collection(db, 'modelos'), dados);
+      modelosCache.push({ id: refDoc.id, ...dados });
+      fotoNovo = '';
+      document.getElementById('novo-marca').value = '';
+      document.getElementById('novo-nome').value = '';
+      setNovoStatus('');
+      mostrarFotoNovo('');
+      document.getElementById('picker-novo').classList.add('hidden');
+      selecionarModelo(marca, nome);
+    }catch(e){
+      console.error(e);
+      setNovoStatus('Erro ao salvar o modelo. Verifique as regras do Firestore (coleção modelos).');
+    }
+  };
+
+  document.getElementById('picker-busca').addEventListener('input', () => { renderPicker(); buscarFotosPendentes(); });
+
   const googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -1243,13 +1630,16 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const login = document.getElementById('login-screen'), appEl = document.getElementById('app-screen');
     if(user){
       login.classList.add('hidden'); appEl.classList.remove('hidden'); document.getElementById('user-email').textContent = user.email || 'Usuário autenticado';
-      await carregarTermos(); await carregarOS(); icons();
+      await carregarTermos(); await carregarModelos(); await carregarOS(); icons();
     }else{
       appEl.classList.add('hidden'); login.classList.remove('hidden');
     }
   });
 
   icons();
+</script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
