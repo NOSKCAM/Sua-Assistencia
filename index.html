@@ -2,8 +2,14 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#165EF0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mackson OS">
   <title>Mackson Technology OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/docx@9.5.1/build/index.umd.min.js"></script>
@@ -11,193 +17,242 @@
     tailwind.config = {
       theme: {
         extend: {
-          colors: { brand: '#165EF0', 'brand-dark': '#1148BD' }
+          colors: { brand: '#165EF0', 'brand-dark': '#1148BD', ink: '#0F172A' },
+          fontFamily: {
+            display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
+            sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif']
+          }
         }
       }
     };
   </script>
   <style>
+    body { font-family: 'IBM Plex Sans', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .font-display { font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
     .modal-scroll { scrollbar-width: thin; }
     canvas.signature-pad { touch-action: none; cursor: crosshair; }
+
+    /* Campos: 16px evita o zoom automático no iOS */
+    .field {
+      width: 100%; padding: .75rem .875rem; min-height: 48px;
+      border: 1px solid #dbe1ea; border-radius: .75rem; background: #fff;
+      font-size: 16px; color: #0f172a; outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .field:focus { border-color: #165EF0; box-shadow: 0 0 0 3px rgba(22,94,240,.15); }
+    .field[readonly] { background: #f1f5f9; font-weight: 600; }
+    .label { display: block; font-size: .8125rem; font-weight: 600; color: #475569; margin-bottom: .375rem; }
+    .hint { font-weight: 400; color: #94a3b8; }
+
+    .btn {
+      min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+      padding: 0 1.125rem; border-radius: .875rem; font-weight: 600; font-size: .9375rem;
+      transition: background-color .15s, transform .05s; white-space: nowrap;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: #165EF0; color: #fff; }
+    .btn-primary:hover { background: #1148BD; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-ghost { background: #fff; color: #0f172a; border: 1px solid #dbe1ea; }
+    .btn-ghost:hover { background: #f8fafc; }
+    .btn-sm { min-height: 40px; padding: 0 .875rem; font-size: .875rem; border-radius: .75rem; }
+
+    .chip {
+      flex-shrink: 0; min-height: 36px; padding: 0 .9rem; border-radius: 999px;
+      border: 1px solid #dbe1ea; background: #fff; color: #475569;
+      font-size: .8125rem; font-weight: 600;
+    }
+    .chip.is-active { background: #0f172a; border-color: #0f172a; color: #fff; }
+
+    .pill { display: inline-flex; align-items: center; padding: .2rem .55rem; border-radius: 999px; font-size: .6875rem; font-weight: 600; }
+
+    /* Lista de OS: a faixa lateral colorida mostra o status */
+    .os-row { position: relative; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; overflow: hidden; }
+    .os-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe, #94a3b8); }
+    .os-actions { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #eef2f6; }
+    .act {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 56px; padding: .5rem .25rem; font-size: .6875rem; font-weight: 600; color: #475569;
+    }
+    .act:active { background: #f1f5f9; }
+    .act.danger { color: #dc2626; }
+    .act i { width: 18px; height: 18px; }
+
+    /* Navegação: inferior no celular, lateral no desktop */
+    .tab-btn {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: .5rem 0 .4rem; min-height: 60px; font-size: .6875rem; font-weight: 600; color: #64748b;
+    }
+    .tab-btn.is-active { color: #165EF0; }
+    .side-btn {
+      width: 100%; display: flex; align-items: center; gap: .75rem; padding: .7rem .875rem; border-radius: .875rem;
+      font-size: .9375rem; font-weight: 600; color: #475569; transition: background-color .15s;
+    }
+    .side-btn:hover { background: #f1f5f9; }
+    .side-btn.is-active { background: #eaf1ff; color: #165EF0; }
+
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
     @media print {
       body > *:not(#print-document) { display: none !important; }
       #print-document { display: block !important; }
-      /* Margem da folha reduzida para caber tudo em 1 página */
-      @page { size: A4; margin: 8mm; } 
+      @page { size: A4; margin: 8mm; }
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased font-sans min-h-screen">
+<body class="bg-[#F3F5F8] text-ink antialiased min-h-[100dvh]">
 
   <!-- LOGIN -->
-  <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
-    <div class="w-full max-w-md">
-      <div class="bg-white border border-slate-200 rounded-3xl shadow-xl p-6 sm:p-8">
-        <div class="flex items-center gap-3 mb-8">
-          <div class="w-12 h-12 bg-brand rounded-2xl flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-blue-500/25">OS</div>
-          <div>
-            <h1 class="font-bold text-xl text-slate-900">Mackson Technology</h1>
-            <p class="text-xs text-slate-500">Gestão de Ordens de Serviço</p>
-          </div>
+  <section id="login-screen" class="min-h-[100dvh] flex items-center justify-center p-5">
+    <div class="w-full max-w-sm">
+      <div class="flex items-center gap-3 mb-10">
+        <div class="w-12 h-12 bg-brand rounded-2xl flex items-center justify-center text-white font-display font-bold text-lg shadow-lg shadow-blue-500/25">OS</div>
+        <div>
+          <h1 class="font-display font-bold text-xl leading-tight">Mackson Technology</h1>
+          <p class="text-xs text-slate-500">Gestão de ordens de serviço</p>
         </div>
-        <h2 class="text-lg font-bold text-slate-900 mb-1">Entrar</h2>
-        <p class="text-sm text-slate-500 mb-6">Acesse seu painel de assistência técnica.</p>
-        <div class="space-y-4">
-          <button id="btn-google-login" type="button"
-            class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-800 font-semibold py-3 px-4 rounded-xl border border-slate-200 shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed">
-            <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.22a4.47 4.47 0 0 1-1.94 2.93v2.43h3.14c1.84-1.7 2.93-4.2 2.93-7.39Z"/>
-              <path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.14-2.43c-.87.58-1.98.92-3.31.92-2.54 0-4.69-1.72-5.46-4.03H3.29v2.5A9.74 9.74 0 0 0 12 21.75Z"/>
-              <path fill="#FBBC05" d="M6.54 13.85A5.85 5.85 0 0 1 6.23 12c0-.64.11-1.27.31-1.85v-2.5H3.29A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.06 1.04 4.35l3.25-2.5Z"/>
-              <path fill="#EA4335" d="M12 6.12c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.22 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.71 5.4l3.25 2.5C7.31 7.84 9.46 6.12 12 6.12Z"/>
-            </svg>
-            <span>Entrar com o Google</span>
-          </button>
-          <p class="text-center text-xs text-slate-400">Use a conta Google autorizada para acessar o sistema.</p>
-          <p id="login-error" class="hidden text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl p-3"></p>
-        </div>
+      </div>
+      <h2 class="font-display text-3xl font-bold leading-tight mb-2">Entrar</h2>
+      <p class="text-sm text-slate-500 mb-8">Use a conta Google autorizada para acessar a bancada.</p>
+      <div class="space-y-4">
+        <button id="btn-google-login" type="button" class="btn btn-ghost w-full shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+          <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M21.35 12.27c0-.79-.07-1.55-.23-2.27H12v4.3h5.22a4.47 4.47 0 0 1-1.94 2.93v2.43h3.14c1.84-1.7 2.930-4.2 2.93-7.39Z"/>
+            <path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.14-2.43c-.87.58-1.98.92-3.31.92-2.54 0-4.69-1.72-5.46-4.03H3.29v2.5A9.74 9.74 0 0 0 12 21.75Z"/>
+            <path fill="#FBBC05" d="M6.54 13.85A5.85 5.85 0 0 1 6.23 12c0-.64.11-1.27.31-1.85v-2.5H3.29A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.06 1.04 4.35l3.25-2.5Z"/>
+            <path fill="#EA4335" d="M12 6.12c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.22 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.71 5.4l3.25 2.5C7.31 7.84 9.46 6.12 12 6.12Z"/>
+          </svg>
+          <span>Entrar com o Google</span>
+        </button>
+        <p id="login-error" class="hidden text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl p-3"></p>
       </div>
     </div>
   </section>
 
   <!-- APP -->
-  <div id="app-screen" class="hidden min-h-screen flex flex-col md:flex-row">
-    <!-- MOBILE HEADER / TOGGLE -->
-    <div class="md:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between sticky top-0 z-50">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 bg-brand rounded-lg flex items-center justify-center text-white font-bold text-sm shadow">OS</div>
-        <span class="font-bold text-slate-900 text-sm">Mackson Tech</span>
-      </div>
-      <button onclick="toggleMobileMenu()" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
-        <i data-lucide="menu" class="w-6 h-6"></i>
-      </button>
-    </div>
+  <div id="app-screen" class="hidden min-h-[100dvh]">
 
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out">
-      <div class="h-20 flex items-center px-6 border-b border-slate-100 gap-3 justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 bg-brand rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-blue-500/30">OS</div>
-          <div>
-            <span class="font-bold text-slate-900 text-lg leading-none block">Mackson Tech OS</span>
-            <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider bg-emerald-50 px-2 py-0.5 rounded mt-1 inline-block">Firebase</span>
-          </div>
-        </div>
-        <button onclick="toggleMobileMenu()" class="md:hidden text-slate-400 hover:text-slate-600">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+    <!-- CABEÇALHO (celular) -->
+    <header class="md:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 bg-brand rounded-lg flex items-center justify-center text-white font-display font-bold text-sm">OS</div>
+        <span class="font-display font-bold text-slate-900">Mackson Tech</span>
       </div>
-      <nav class="flex-1 p-4 space-y-2">
-        <button onclick="showSection('ordens'); toggleMobileMenu(true);" id="nav-ordens"
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-blue-50 text-brand font-semibold text-sm transition">
-          <i data-lucide="file-text" class="w-5 h-5"></i><span>Ordens de Serviço</span>
-        </button>
-        <button onclick="showSection('recibo'); toggleMobileMenu(true);" id="nav-recibo"
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-semibold text-sm transition">
-          <i data-lucide="message-square" class="w-5 h-5"></i><span>Recibo WhatsApp</span>
-        </button>
-        <button onclick="showSection('financeiro'); toggleMobileMenu(true);" id="nav-financeiro"
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-semibold text-sm transition">
-          <i data-lucide="pie-chart" class="w-5 h-5"></i><span>Financeiro & Lucros</span>
-        </button>
-        <button onclick="showSection('termos'); toggleMobileMenu(true);" id="nav-termos"
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-semibold text-sm transition">
-          <i data-lucide="file-cog" class="w-5 h-5"></i><span>Termos e Condições</span>
-        </button>
+      <button onclick="logout()" aria-label="Sair" class="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 active:bg-slate-100">
+        <i data-lucide="log-out" class="w-5 h-5"></i>
+      </button>
+    </header>
+
+    <!-- MENU LATERAL (desktop) -->
+    <aside class="hidden md:flex fixed inset-y-0 left-0 w-64 bg-white border-r border-slate-200 flex-col z-40">
+      <div class="h-20 flex items-center gap-3 px-6 border-b border-slate-100">
+        <div class="w-10 h-10 bg-brand rounded-xl flex items-center justify-center text-white font-display font-bold text-lg shadow-lg shadow-blue-500/30">OS</div>
+        <div>
+          <span class="font-display font-bold text-slate-900 text-lg leading-none block">Mackson Tech</span>
+          <span class="text-[11px] text-slate-500">Bancada digital</span>
+        </div>
+      </div>
+      <nav class="flex-1 p-4 space-y-1.5">
+        <button onclick="showSection('ordens')" data-nav="ordens" class="side-btn is-active"><i data-lucide="file-text" class="w-5 h-5"></i><span>Ordens de Serviço</span></button>
+        <button onclick="showSection('recibo')" data-nav="recibo" class="side-btn"><i data-lucide="message-square" class="w-5 h-5"></i><span>Recibo WhatsApp</span></button>
+        <button onclick="showSection('financeiro')" data-nav="financeiro" class="side-btn"><i data-lucide="pie-chart" class="w-5 h-5"></i><span>Financeiro e lucros</span></button>
+        <button onclick="showSection('termos')" data-nav="termos" class="side-btn"><i data-lucide="file-cog" class="w-5 h-5"></i><span>Termos e condições</span></button>
       </nav>
       <div class="p-4 border-t border-slate-100">
         <div class="text-xs text-slate-500 mb-3 truncate" id="user-email"></div>
-        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-red-600 hover:bg-red-50 font-semibold text-sm transition">
-          <i data-lucide="log-out" class="w-4 h-4"></i>Sair
-        </button>
+        <button onclick="logout()" class="side-btn justify-center text-red-600 hover:bg-red-50"><i data-lucide="log-out" class="w-4 h-4"></i>Sair</button>
       </div>
     </aside>
 
-    <!-- BACKDROP MOBILE -->
-    <div id="sidebar-backdrop" onclick="toggleMobileMenu(true)" class="fixed inset-0 bg-slate-900/50 z-30 hidden md:hidden"></div>
+    <!-- NAVEGAÇÃO INFERIOR (celular) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom">
+      <button onclick="showSection('ordens')" data-nav="ordens" class="tab-btn is-active"><i data-lucide="file-text" class="w-5 h-5"></i>Ordens</button>
+      <button onclick="showSection('recibo')" data-nav="recibo" class="tab-btn"><i data-lucide="message-square" class="w-5 h-5"></i>Recibo</button>
+      <button onclick="showSection('financeiro')" data-nav="financeiro" class="tab-btn"><i data-lucide="pie-chart" class="w-5 h-5"></i>Caixa</button>
+      <button onclick="showSection('termos')" data-nav="termos" class="tab-btn"><i data-lucide="file-cog" class="w-5 h-5"></i>Termos</button>
+    </nav>
 
-    <main class="flex-1 md:ml-72 min-h-screen w-full overflow-x-hidden">
+    <main class="md:ml-64 pb-28 md:pb-12 min-h-[100dvh]">
+
       <!-- ORDENS -->
       <section id="section-ordens">
-        <div class="p-4 sm:p-8 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="px-4 pt-5 sm:px-8 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Ordens de Serviço</h1>
-            <p class="text-xs sm:text-sm text-slate-500">Clientes, aparelhos, fotos, financeiro e documentos em um só lugar.</p>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Ordens de serviço</h1>
+            <p id="resumo-os" class="text-sm text-slate-500 mt-1"></p>
           </div>
-          <button onclick="openModal()" class="bg-brand hover:bg-brand-dark text-white font-semibold px-4 py-2.5 rounded-xl shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 transition active:scale-95">
+          <button onclick="openModal()" class="btn btn-primary shadow-lg shadow-blue-500/25 w-full sm:w-auto active:scale-95">
             <i data-lucide="plus" class="w-5 h-5"></i><span>Nova OS</span>
           </button>
         </div>
-        <div class="p-4 sm:p-8 pt-2">
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse min-w-[1000px]">
-                <thead>
-                  <tr class="bg-slate-50 border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500 font-semibold">
-                    <th class="p-4">Foto</th><th class="p-4">Cliente / Contato</th><th class="p-4">Aparelho / Defeito</th>
-                    <th class="p-4">Financeiro</th><th class="p-4">Status</th><th class="p-4 text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody id="os-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
-              </table>
-            </div>
-            <div id="loading-state" class="flex flex-col items-center justify-center p-12 text-slate-400">
-              <i data-lucide="loader-2" class="w-8 h-8 mb-3 animate-spin text-brand"></i>
-              <p class="font-medium text-sm">Carregando ordens de serviço...</p>
-            </div>
-            <div id="empty-state" class="hidden flex-col items-center justify-center p-12 text-slate-400">
-              <i data-lucide="inbox" class="w-12 h-12 mb-3 text-slate-300"></i>
-              <p class="font-medium">Nenhuma Ordem de Serviço cadastrada.</p>
-            </div>
+
+        <div class="px-4 sm:px-8 mt-5 space-y-3 sticky top-14 md:top-0 z-30 bg-[#F3F5F8] pb-3 pt-1">
+          <label class="relative block">
+            <i data-lucide="search" class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+            <input id="os-busca" type="search" inputmode="search" placeholder="Buscar por nome, telefone, aparelho ou IMEI"
+              class="field pl-11">
+          </label>
+          <div id="status-filtros" class="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"></div>
+        </div>
+
+        <div class="px-4 sm:px-8 pb-4">
+          <div id="os-table-body" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+          <div id="loading-state" class="flex flex-col items-center justify-center py-16 text-slate-400">
+            <i data-lucide="loader-2" class="w-7 h-7 mb-3 animate-spin text-brand"></i>
+            <p class="text-sm">Carregando ordens de serviço...</p>
+          </div>
+          <div id="empty-state" class="hidden flex-col items-center justify-center py-16 text-center text-slate-400">
+            <i data-lucide="inbox" class="w-12 h-12 mb-3 text-slate-300"></i>
+            <p class="text-sm font-medium">Nenhuma Ordem de Serviço cadastrada.</p>
           </div>
         </div>
       </section>
 
       <!-- RECIBO WHATSAPP -->
       <section id="section-recibo" class="hidden">
-        <div class="p-4 sm:p-8 pb-4">
-          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Recibo WhatsApp</h1>
-          <p class="text-xs sm:text-sm text-slate-500">Gere um orçamento detalhado e formatado pronto para copiar e enviar ao cliente.</p>
+        <div class="px-4 pt-5 sm:px-8 sm:pt-8">
+          <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Recibo WhatsApp</h1>
+          <p class="text-sm text-slate-500 mt-1">Monte o orçamento e copie o texto pronto para enviar ao cliente.</p>
         </div>
-        <div class="p-4 sm:p-8 pt-2">
-          <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6 max-w-4xl grid md:grid-cols-2 gap-8">
+        <div class="px-4 sm:px-8 mt-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 max-w-4xl grid md:grid-cols-2 gap-6">
             <div class="space-y-4">
               <div>
-                <label class="block text-xs font-semibold text-slate-500 mb-1">Nome do Cliente</label>
-                <input type="text" id="wpp-nome" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm" placeholder="Ex: João Silva">
+                <label class="label" for="wpp-nome">Nome do cliente</label>
+                <input type="text" id="wpp-nome" class="field" placeholder="Ex.: João Silva">
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-500 mb-1">Aparelho</label>
-                <input type="text" id="wpp-aparelho" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm" placeholder="Ex: iPhone 11">
+                <label class="label" for="wpp-aparelho">Aparelho</label>
+                <input type="text" id="wpp-aparelho" class="field" placeholder="Ex.: iPhone 11">
               </div>
-              
               <div class="border-t border-slate-100 pt-4">
                 <div class="flex items-center justify-between mb-2">
-                  <label class="block text-xs font-semibold text-slate-500">Itens / Peças / Serviços</label>
-                  <button type="button" onclick="adicionarItemWpp()" class="text-xs font-bold text-brand hover:text-brand-dark">+ Adicionar item</button>
+                  <span class="label mb-0">Itens, peças e serviços</span>
+                  <button type="button" onclick="adicionarItemWpp()" class="btn btn-sm btn-ghost text-brand"><i data-lucide="plus" class="w-4 h-4"></i>Item</button>
                 </div>
-                <div id="wpp-itens-container" class="space-y-2">
-                  <!-- Os itens dinâmicos entram aqui -->
-                </div>
+                <div id="wpp-itens-container" class="space-y-2"></div>
               </div>
-              
-              <div class="grid grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+              <div class="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
                 <div>
-                  <label class="block text-xs font-semibold text-slate-500 mb-1">Frete (Se houver)</label>
-                  <input type="number" id="wpp-frete" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm" placeholder="0.00" step="0.01">
+                  <label class="label" for="wpp-frete">Frete</label>
+                  <input type="number" id="wpp-frete" class="field" placeholder="0,00" step="0.01" inputmode="decimal">
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-500 mb-1">Mão de Obra</label>
-                  <input type="number" id="wpp-mao-obra" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm" placeholder="0.00" step="0.01">
+                  <label class="label" for="wpp-mao-obra">Mão de obra</label>
+                  <input type="number" id="wpp-mao-obra" class="field" placeholder="0,00" step="0.01" inputmode="decimal">
                 </div>
               </div>
-              <button type="button" onclick="gerarTextoWhatsApp()" class="w-full py-3 bg-slate-800 text-white rounded-xl font-semibold hover:bg-slate-900 transition">Gerar Mensagem</button>
+              <button type="button" onclick="gerarTextoWhatsApp()" class="btn btn-dark w-full">Gerar mensagem</button>
             </div>
-            
+
             <div class="flex flex-col">
-              <label class="block text-xs font-semibold text-slate-500 mb-1">Pré-visualização do WhatsApp</label>
-              <textarea id="wpp-texto-gerado" rows="12" class="w-full flex-1 p-4 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none font-mono text-sm resize-none mb-3" readonly placeholder="O texto formatado aparecerá aqui..."></textarea>
-              <button type="button" onclick="copiarTextoWpp()" class="w-full py-3 bg-brand text-white rounded-xl font-semibold hover:bg-brand-dark transition flex justify-center items-center gap-2"><i data-lucide="copy" class="w-4 h-4"></i> Copiar Texto Formatado</button>
+              <label class="label" for="wpp-texto-gerado">Pré-visualização</label>
+              <textarea id="wpp-texto-gerado" rows="12" readonly placeholder="A mensagem aparece aqui."
+                class="field flex-1 bg-slate-50 font-mono text-sm leading-6 resize-none mb-3 min-h-[240px]"></textarea>
+              <button type="button" onclick="copiarTextoWpp()" class="btn btn-primary w-full"><i data-lucide="copy" class="w-4 h-4"></i>Copiar texto</button>
             </div>
           </div>
         </div>
@@ -205,74 +260,64 @@
 
       <!-- FINANCEIRO -->
       <section id="section-financeiro" class="hidden">
-        <div class="p-4 sm:p-8 pb-4">
-          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Financeiro & Lucros</h1>
-          <p class="text-xs sm:text-sm text-slate-500">Acompanhe o faturamento, custos de bastidores e lucro líquido da sua assistência.</p>
+        <div class="px-4 pt-5 sm:px-8 sm:pt-8">
+          <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Caixa e lucros</h1>
+          <p class="text-sm text-slate-500 mt-1">Faturamento, custos de bastidores e lucro líquido por período.</p>
         </div>
-        <div class="p-4 sm:p-8 pt-2">
-          <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6 mb-6">
-            <h2 class="font-bold text-slate-900 mb-4">Filtrar Relatório</h2>
-            <div class="flex flex-wrap items-end gap-4">
+        <div class="px-4 sm:px-8 mt-5 space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
+            <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
               <div>
-                <label class="block text-xs font-semibold text-slate-500 mb-1">Data Inicial</label>
-                <input type="date" id="fin-data-inicio" class="p-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-brand">
+                <label class="label" for="fin-data-inicio">Data inicial</label>
+                <input type="date" id="fin-data-inicio" class="field">
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-500 mb-1">Data Final</label>
-                <input type="date" id="fin-data-fim" class="p-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-brand">
+                <label class="label" for="fin-data-fim">Data final</label>
+                <input type="date" id="fin-data-fim" class="field">
               </div>
-              <button onclick="filtrarFinanceiro('personalizado')" class="px-4 py-2 bg-slate-800 text-white font-semibold text-sm rounded-lg hover:bg-slate-900">Aplicar</button>
-              
-              <div class="h-8 border-l border-slate-200 mx-2 hidden sm:block"></div>
-              
-              <div class="flex gap-2">
-                <button onclick="filtrarFinanceiro(3)" class="px-3 py-2 bg-slate-100 text-slate-700 font-semibold text-xs rounded-lg hover:bg-slate-200">Últimos 3 dias</button>
-                <button onclick="filtrarFinanceiro(10)" class="px-3 py-2 bg-slate-100 text-slate-700 font-semibold text-xs rounded-lg hover:bg-slate-200">Últimos 10 dias</button>
-                <button onclick="filtrarFinanceiro('mes')" class="px-3 py-2 bg-blue-50 text-brand font-semibold text-xs rounded-lg hover:bg-blue-100">Este mês</button>
-              </div>
+              <button onclick="filtrarFinanceiro('personalizado')" class="btn btn-dark col-span-2 sm:col-span-1">Aplicar</button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar mt-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+              <button onclick="filtrarFinanceiro(3)" class="chip">Últimos 3 dias</button>
+              <button onclick="filtrarFinanceiro(10)" class="chip">Últimos 10 dias</button>
+              <button onclick="filtrarFinanceiro('mes')" class="chip">Este mês</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col justify-center">
-              <p class="text-sm font-semibold text-slate-500 mb-1 flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i> Faturamento Bruto</p>
-              <h3 id="fin-bruto" class="text-2xl font-bold text-slate-900">R$ 0,00</h3>
-              <p class="text-[10px] text-slate-400 mt-1">Total recebido/cobrado dos clientes</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <p class="text-sm font-semibold text-slate-500 flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>Faturamento bruto</p>
+              <h3 id="fin-bruto" class="font-display text-3xl font-bold mt-2">R$ 0,00</h3>
+              <p class="text-xs text-slate-400 mt-1">Total cobrado dos clientes</p>
             </div>
-            <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col justify-center">
-              <p class="text-sm font-semibold text-slate-500 mb-1 flex items-center gap-2"><i data-lucide="trending-down" class="w-4 h-4 text-red-500"></i> Custos (Peças + Frete)</p>
-              <h3 id="fin-custos" class="text-2xl font-bold text-slate-900">R$ 0,00</h3>
-              <p class="text-[10px] text-slate-400 mt-1">Gasto com fornecedores</p>
+            <div class="bg-white border border-slate-200 rounded-2xl p-5">
+              <p class="text-sm font-semibold text-slate-500 flex items-center gap-2"><i data-lucide="trending-down" class="w-4 h-4 text-red-500"></i>Custos (peças e frete)</p>
+              <h3 id="fin-custos" class="font-display text-3xl font-bold mt-2">R$ 0,00</h3>
+              <p class="text-xs text-slate-400 mt-1">Gasto com fornecedores</p>
             </div>
-            <div class="bg-brand border border-brand-dark rounded-2xl shadow-sm p-6 flex flex-col justify-center">
-              <p class="text-sm font-semibold text-blue-100 mb-1 flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4 text-white"></i> Lucro Líquido</p>
-              <h3 id="fin-liquido" class="text-2xl font-bold text-white">R$ 0,00</h3>
-              <p class="text-[10px] text-blue-200 mt-1">Livre após abater os custos</p>
+            <div class="bg-brand rounded-2xl p-5 text-white shadow-lg shadow-blue-500/20">
+              <p class="text-sm font-semibold text-blue-100 flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4"></i>Lucro líquido</p>
+              <h3 id="fin-liquido" class="font-display text-3xl font-bold mt-2">R$ 0,00</h3>
+              <p class="text-xs text-blue-200 mt-1">Depois de abater os custos</p>
             </div>
           </div>
-          <div class="mt-4 text-xs text-slate-400 font-medium text-right">
-            Total de Ordens no período: <span id="fin-qtd-os" class="font-bold text-slate-600">0</span>
-          </div>
+          <p class="text-sm text-slate-500 text-right">Ordens no período: <span id="fin-qtd-os" class="font-semibold text-slate-800">0</span></p>
         </div>
       </section>
 
       <!-- TERMOS -->
       <section id="section-termos" class="hidden">
-        <div class="p-4 sm:p-8 pb-4">
-          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Termos e Condições</h1>
-          <p class="text-xs sm:text-sm text-slate-500">Edite o texto que será usado nos novos documentos das OS.</p>
+        <div class="px-4 pt-5 sm:px-8 sm:pt-8">
+          <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Termos e condições</h1>
+          <p class="text-sm text-slate-500 mt-1">Texto usado nos novos documentos. Documentos já assinados mantêm a versão original.</p>
         </div>
-        <div class="p-4 sm:p-8 pt-2">
-          <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6 max-w-5xl">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-              <div>
-                <h2 class="font-bold text-slate-900">Texto padrão do documento</h2>
-                <p class="text-xs text-slate-500 mt-1">Alterações futuras não modificam o texto já registrado em documentos assinados.</p>
-              </div>
-              <button onclick="salvarTermos()" id="btn-salvar-termos" class="bg-brand hover:bg-brand-dark text-white px-4 py-2.5 rounded-xl font-semibold text-sm w-full sm:w-auto">Salvar termos</button>
+        <div class="px-4 sm:px-8 mt-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 max-w-5xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <p class="text-sm font-semibold text-slate-700">Texto padrão do documento</p>
+              <button onclick="salvarTermos()" id="btn-salvar-termos" class="btn btn-primary w-full sm:w-auto">Salvar termos</button>
             </div>
-            <textarea id="termos-editor" rows="20"
-              class="w-full p-4 border border-slate-200 rounded-xl focus:outline-none focus:border-brand font-mono text-xs sm:text-sm leading-6"></textarea>
+            <textarea id="termos-editor" rows="18" class="field font-mono text-sm leading-6"></textarea>
             <p id="termos-status" class="text-xs text-slate-500 mt-3"></p>
           </div>
         </div>
@@ -280,162 +325,162 @@
     </main>
   </div>
 
-  <!-- OS MODAL -->
-  <div id="os-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl overflow-hidden max-h-[95vh] sm:max-h-[94vh] flex flex-col my-auto">
-      <div class="p-4 sm:p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-        <div>
-          <h2 class="font-bold text-base sm:text-lg text-slate-800" id="modal-title">Nova Ordem de Serviço</h2>
-          <p id="modal-os-id" class="text-xs text-slate-500 mt-0.5"></p>
+  <!-- OS MODAL (tela cheia no celular) -->
+  <div id="os-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 items-stretch sm:items-center justify-center sm:p-6">
+    <div class="bg-white w-full h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-4 h-16 sm:px-6 border-b border-slate-100 flex-shrink-0">
+        <div class="min-w-0">
+          <h2 id="modal-title" class="font-display font-bold text-lg truncate">Nova ordem de serviço</h2>
+          <p id="modal-os-id" class="text-xs text-slate-500 truncate"></p>
         </div>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button onclick="closeModal()" aria-label="Fechar" class="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
 
-      <form id="os-form" onsubmit="saveOS(event)" class="p-4 sm:p-5 space-y-6 overflow-y-auto modal-scroll flex-1">
+      <form id="os-form" onsubmit="saveOS(event)" class="flex-1 overflow-y-auto overscroll-contain modal-scroll">
         <input type="hidden" id="os-id">
+        <div class="p-4 sm:p-6 space-y-8">
 
-        <div>
-          <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2 text-sm sm:text-base"><i data-lucide="user" class="w-4 h-4 text-brand"></i>Cliente</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="md:col-span-1">
-              <label class="block text-xs font-semibold text-slate-500 mb-1">Nome *</label>
-              <input type="text" id="os-nome" required class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 mb-1">WhatsApp *</label>
-              <input type="text" id="os-telefone" placeholder="DDD + número" required class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 mb-1">CPF <span class="font-normal text-slate-400">(opcional)</span></label>
-              <input type="text" id="os-cpf" inputmode="numeric" placeholder="000.000.000-00" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm">
+          <div>
+            <h3 class="font-display font-semibold text-base flex items-center gap-2 mb-3"><i data-lucide="user" class="w-4 h-4 text-brand"></i>Cliente</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="sm:col-span-1">
+                <label class="label" for="os-nome">Nome *</label>
+                <input type="text" id="os-nome" required class="field">
+              </div>
+              <div>
+                <label class="label" for="os-telefone">WhatsApp *</label>
+                <input type="tel" id="os-telefone" inputmode="tel" placeholder="DDD + número" required class="field">
+              </div>
+              <div>
+                <label class="label" for="os-cpf">CPF <span class="hint">(opcional)</span></label>
+                <input type="text" id="os-cpf" inputmode="numeric" placeholder="000.000.000-00" class="field">
+              </div>
             </div>
           </div>
-        </div>
 
-        <div>
-          <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2 text-sm sm:text-base"><i data-lucide="smartphone" class="w-4 h-4 text-brand"></i>Aparelho</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Marca <span class="font-normal text-slate-400">(opcional)</span></label><input id="os-marca" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Modelo <span class="font-normal text-slate-400">(opcional)</span></label><input id="os-aparelho" required placeholder="Ex.: iPhone 11" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">IMEI <span class="font-normal text-slate-400">(opcional)</span></label><input id="os-imei" inputmode="numeric" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Número de série <span class="font-normal text-slate-400">(opcional)</span></label><input id="os-serial" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-500 mb-1">Defeito / relato *</label><textarea id="os-defeito" required class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand h-20 text-sm"></textarea></div>
+          <div>
+            <h3 class="font-display font-semibold text-base flex items-center gap-2 mb-3"><i data-lucide="smartphone" class="w-4 h-4 text-brand"></i>Aparelho</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div><label class="label" for="os-marca">Marca <span class="hint">(opcional)</span></label><input id="os-marca" class="field"></div>
+              <div><label class="label" for="os-aparelho">Modelo *</label><input id="os-aparelho" required placeholder="Ex.: iPhone 11" class="field"></div>
+              <div><label class="label" for="os-imei">IMEI <span class="hint">(opcional)</span></label><input id="os-imei" inputmode="numeric" class="field"></div>
+              <div><label class="label" for="os-serial">Número de série <span class="hint">(opcional)</span></label><input id="os-serial" class="field"></div>
+              <div class="sm:col-span-2"><label class="label" for="os-defeito">Defeito ou relato *</label><textarea id="os-defeito" required rows="3" class="field"></textarea></div>
+            </div>
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div><label class="label" for="os-estado">Estado físico <span class="hint">(opcional)</span></label><textarea id="os-estado" rows="2" placeholder="Riscos, trincas, amassados, manchas" class="field"></textarea></div>
+              <div><label class="label" for="os-acessorios">Acessórios entregues <span class="hint">(opcional)</span></label><textarea id="os-acessorios" rows="2" placeholder="Capa, carregador, cabo" class="field"></textarea></div>
+            </div>
           </div>
-          <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Estado físico / observações <span class="font-normal text-slate-400">(opcional)</span></label><textarea id="os-estado" placeholder="Riscos, trincas, amassados, manchas etc." class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand h-20 text-sm"></textarea></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Acessórios entregues <span class="font-normal text-slate-400">(opcional)</span></label><textarea id="os-acessorios" placeholder="Capa, carregador, cabo..." class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand h-20 text-sm"></textarea></div>
-          </div>
-        </div>
 
-        <div>
-          <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2 text-sm sm:text-base"><i data-lucide="wallet" class="w-4 h-4 text-brand"></i>Financeiro</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-4">
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Valor do orçamento</label><input id="os-orcamento" type="number" min="0" step="0.01" value="0" class="money w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Valor final do reparo</label><input id="os-valor-final" type="number" min="0" step="0.01" value="0" class="money w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Desconto</label><input id="os-desconto" type="number" min="0" step="0.01" value="0" class="money w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Total a pagar <span class="text-brand">(automático)</span></label><input id="os-total" readonly class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-bold text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Valor pago</label><input id="os-pago" type="number" min="0" step="0.01" value="0" class="money w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Valor pendente <span class="text-brand">(automático)</span></label><input id="os-pendente" readonly class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-bold text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Forma de pagamento</label>
-              <select id="os-pagamento" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm bg-white">
-                <option value="">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Transferência</option><option>Outro</option>
-              </select>
+          <div>
+            <h3 class="font-display font-semibold text-base flex items-center gap-2 mb-3"><i data-lucide="wallet" class="w-4 h-4 text-brand"></i>Financeiro</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div><label class="label" for="os-orcamento">Orçamento</label><input id="os-orcamento" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+              <div><label class="label" for="os-valor-final">Valor final</label><input id="os-valor-final" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+              <div><label class="label" for="os-desconto">Desconto</label><input id="os-desconto" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+              <div><label class="label" for="os-total">Total a pagar <span class="text-brand">(automático)</span></label><input id="os-total" readonly class="field"></div>
+              <div><label class="label" for="os-pago">Valor pago</label><input id="os-pago" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+              <div><label class="label" for="os-pendente">Pendente <span class="text-brand">(automático)</span></label><input id="os-pendente" readonly class="field"></div>
+              <div>
+                <label class="label" for="os-pagamento">Forma de pagamento</label>
+                <select id="os-pagamento" class="field">
+                  <option value="">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Transferência</option><option>Outro</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="os-situacao-pagamento">Situação</label>
+                <select id="os-situacao-pagamento" class="field">
+                  <option value="Pendente">Pendente</option><option value="Parcialmente pago">Parcialmente pago</option><option value="Pago">Pago</option>
+                </select>
+              </div>
             </div>
-            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Situação</label>
-              <select id="os-situacao-pagamento" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm bg-white">
-                <option value="Pendente">Pendente</option><option value="Parcialmente pago">Parcialmente pago</option><option value="Pago">Pago</option>
-              </select>
+            <div class="mt-5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+              <p class="font-semibold text-slate-700 text-sm flex items-center gap-2 mb-3"><i data-lucide="shield-alert" class="w-4 h-4 text-slate-400"></i>Custos de bastidores <span class="font-normal text-slate-400">(não aparecem para o cliente)</span></p>
+              <div class="grid grid-cols-2 gap-4">
+                <div><label class="label" for="os-custo-pecas">Peças (fornecedor)</label><input id="os-custo-pecas" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+                <div><label class="label" for="os-custo-frete">Frete pago</label><input id="os-custo-frete" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="field"></div>
+              </div>
             </div>
           </div>
-          <!-- CUSTOS BASTIDORES -->
-          <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-            <h4 class="font-bold text-slate-700 mb-3 flex items-center gap-2 text-xs"><i data-lucide="shield-alert" class="w-4 h-4 text-slate-400"></i>Custos de Bastidores (Invisível para o cliente)</h4>
+
+          <div>
+            <h3 class="font-display font-semibold text-base flex items-center gap-2 mb-3"><i data-lucide="activity" class="w-4 h-4 text-brand"></i>Status</h3>
+            <select id="os-status" class="field md:w-1/2">
+              <option value="Recebido">Recebido na bancada</option><option value="Em Orçamento">Em orçamento</option><option value="Aguardando Aprovação">Aguardando aprovação do cliente</option><option value="Aguardando Peça">Aguardando peça</option><option value="Em Reparo">Em reparo</option><option value="Pronto">Pronto para retirada</option><option value="Entregue">Entregue (finalizado)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display font-semibold text-base flex items-center gap-2"><i data-lucide="camera" class="w-4 h-4 text-brand"></i>Fotos do aparelho</h3>
+              <span class="text-xs text-slate-400">Opcionais</span>
+            </div>
+            <div id="photo-grid" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+          </div>
+
+          <div id="document-section" class="hidden border-t border-slate-200 pt-7">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-display font-semibold text-base flex items-center gap-2"><i data-lucide="file-signature" class="w-4 h-4 text-brand"></i>Documento e assinaturas</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Usa a versão dos termos registrada nesta OS.</p>
+              </div>
+              <div class="grid grid-cols-3 gap-2 sm:flex">
+                <button type="button" onclick="openDocumentPreview()" class="btn btn-sm btn-ghost">Visualizar</button>
+                <button type="button" onclick="printOS()" class="btn btn-sm btn-dark">Imprimir</button>
+                <button type="button" onclick="downloadDOCX()" class="btn btn-sm btn-primary">Word</button>
+              </div>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div><label class="block text-xs font-semibold text-slate-500 mb-1">Custo das Peças (Fornecedor)</label><input id="os-custo-pecas" type="number" min="0" step="0.01" value="0" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm bg-white"></div>
-              <div><label class="block text-xs font-semibold text-slate-500 mb-1">Custo de Frete (Total pago)</label><input id="os-custo-frete" type="number" min="0" step="0.01" value="0" class="w-full p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm bg-white"></div>
+              <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-sm font-semibold">Assinatura do cliente</span>
+                  <button type="button" onclick="clearSignature('cliente')" class="text-xs text-red-600 font-semibold px-2 py-1">Limpar</button>
+                </div>
+                <div class="bg-white border border-slate-300 rounded-xl overflow-hidden">
+                  <canvas id="signature-cliente" class="signature-pad w-full h-40 block"></canvas>
+                </div>
+                <button type="button" onclick="salvarAssinatura('cliente')" class="btn btn-sm btn-primary w-full mt-3">Salvar assinatura do cliente</button>
+                <div id="cliente-sign-status" class="text-xs text-slate-500 mt-2 text-center"></div>
+              </div>
+              <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-sm font-semibold">Assinatura da assistência</span>
+                  <button type="button" onclick="clearSignature('assistencia')" class="text-xs text-red-600 font-semibold px-2 py-1">Limpar</button>
+                </div>
+                <div class="bg-white border border-slate-300 rounded-xl overflow-hidden">
+                  <canvas id="signature-assistencia" class="signature-pad w-full h-40 block"></canvas>
+                </div>
+                <button type="button" onclick="salvarAssinatura('assistencia')" class="btn btn-sm btn-primary w-full mt-3">Salvar assinatura da assistência</button>
+                <div id="assistencia-sign-status" class="text-xs text-slate-500 mt-2 text-center"></div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div>
-          <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2 text-sm sm:text-base"><i data-lucide="activity" class="w-4 h-4 text-brand"></i>Status</h3>
-          <select id="os-status" class="w-full md:w-1/2 p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm bg-white">
-            <option value="Recebido">Recebido na Bancada</option><option value="Em Orçamento">Em Orçamento</option><option value="Aguardando Aprovação">Aguardando Aprovação do Cliente</option><option value="Aguardando Peça">Aguardando Peça</option><option value="Em Reparo">Em Reparo</option><option value="Pronto">Pronto para Retirada</option><option value="Entregue">Entregue (Finalizado)</option>
-          </select>
-        </div>
-
-        <!-- FOTOS -->
-        <div>
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base"><i data-lucide="camera" class="w-4 h-4 text-brand"></i>Fotos do aparelho</h3>
-            <span class="text-xs text-slate-400">Todas opcionais</span>
-          </div>
-          <div id="photo-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
-        </div>
-
-        <!-- DOCUMENTO / ASSINATURAS -->
-        <div id="document-section" class="hidden border-t border-slate-200 pt-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 class="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base"><i data-lucide="file-signature" class="w-4 h-4 text-brand"></i>Documento e assinaturas</h3>
-              <p class="text-xs text-slate-500">O documento usa a versão dos termos registrada nesta OS.</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="openDocumentPreview()" class="px-3 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50">Visualizar</button>
-              <button type="button" onclick="printOS()" class="px-3 py-2 rounded-lg bg-slate-800 text-white text-xs sm:text-sm font-semibold hover:bg-slate-900">Imprimir</button>
-              <button type="button" onclick="downloadDOCX()" class="px-3 py-2 rounded-lg bg-brand text-white text-xs sm:text-sm font-semibold hover:bg-brand-dark">Baixar DOCX</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/50">
-              <div class="flex justify-between items-center mb-2">
-                <span class="text-sm font-semibold text-slate-800">Assinatura do cliente</span>
-                <button type="button" onclick="clearSignature('cliente')" class="text-xs text-red-600 hover:underline font-medium">Limpar</button>
-              </div>
-              <div class="bg-white border border-slate-300 rounded-lg overflow-hidden relative shadow-inner">
-                <canvas id="signature-cliente" class="signature-pad w-full h-40 block"></canvas>
-              </div>
-              <button type="button" onclick="salvarAssinatura('cliente')" class="mt-2.5 w-full py-2 bg-brand text-white rounded-lg text-sm font-semibold shadow-sm hover:bg-brand-dark transition">Salvar assinatura do cliente</button>
-              <div id="cliente-sign-status" class="text-xs text-slate-500 mt-2 text-center"></div>
-            </div>
-            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/50">
-              <div class="flex justify-between items-center mb-2">
-                <span class="text-sm font-semibold text-slate-800">Assinatura da assistência</span>
-                <button type="button" onclick="clearSignature('assistencia')" class="text-xs text-red-600 hover:underline font-medium">Limpar</button>
-              </div>
-              <div class="bg-white border border-slate-300 rounded-lg overflow-hidden relative shadow-inner">
-                <canvas id="signature-assistencia" class="signature-pad w-full h-40 block"></canvas>
-              </div>
-              <button type="button" onclick="salvarAssinatura('assistencia')" class="mt-2.5 w-full py-2 bg-brand text-white rounded-lg text-sm font-semibold shadow-sm hover:bg-brand-dark transition">Salvar assinatura da assistência</button>
-              <div id="assistencia-sign-status" class="text-xs text-slate-500 mt-2 text-center"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3 border-t border-slate-100">
-          <div class="flex gap-2">
-            <button type="button" id="btn-doc-nova" onclick="abrirDocumentoNovaOS()" class="hidden px-4 py-2 text-brand bg-blue-50 font-semibold rounded-lg text-sm">Gerar documento</button>
-          </div>
-          <div class="flex flex-col sm:flex-row gap-3">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 text-slate-600 font-medium hover:bg-slate-100 rounded-lg text-sm">Cancelar</button>
-            <button type="submit" id="btn-salvar" class="px-5 py-2 bg-brand text-white font-semibold hover:bg-brand-dark rounded-lg text-sm">Salvar OS</button>
-          </div>
+        <!-- Ações fixas no rodapé -->
+        <div class="sticky bottom-0 bg-white/95 backdrop-blur border-t border-slate-200 p-3 sm:p-4 flex gap-2 safe-bottom">
+          <button type="button" id="btn-doc-nova" onclick="abrirDocumentoNovaOS()" class="hidden btn btn-ghost flex-1 sm:flex-none">Gerar documento</button>
+          <button type="button" onclick="closeModal()" class="btn btn-ghost flex-1 sm:flex-none">Cancelar</button>
+          <button type="submit" id="btn-salvar" class="btn btn-primary flex-1 sm:flex-none sm:px-8">Salvar OS</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- DOCUMENT PREVIEW -->
-  <div id="document-modal" class="fixed inset-0 bg-slate-900/70 z-[60] hidden items-center justify-center p-2 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden">
-      <div class="p-4 border-b flex justify-between items-center">
-        <h2 class="font-bold text-sm sm:text-base">Documento da OS</h2>
-        <button onclick="closeDocumentPreview()" class="text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+  <div id="document-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/70 items-center justify-center sm:p-4">
+    <div class="bg-white w-full h-[100dvh] sm:h-auto sm:max-h-[94vh] sm:max-w-4xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 h-16 flex justify-between items-center border-b border-slate-100 flex-shrink-0">
+        <h2 class="font-display font-bold text-lg">Documento da OS</h2>
+        <button onclick="closeDocumentPreview()" aria-label="Fechar" class="w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div id="document-preview-content" class="overflow-y-auto p-4 sm:p-8 bg-slate-100"></div>
-      <div class="p-4 border-t flex flex-wrap justify-end gap-2">
-        <button onclick="printOS()" class="px-4 py-2 bg-slate-800 text-white rounded-lg font-semibold text-sm">Imprimir</button>
-        <button onclick="downloadDOCX()" class="px-4 py-2 bg-brand text-white rounded-lg font-semibold text-sm">Baixar DOCX</button>
+      <div id="document-preview-content" class="flex-1 overflow-y-auto p-3 sm:p-8 bg-slate-100"></div>
+      <div class="p-3 sm:p-4 border-t flex gap-2 justify-end safe-bottom flex-shrink-0">
+        <button onclick="printOS()" class="btn btn-dark flex-1 sm:flex-none">Imprimir</button>
+        <button onclick="downloadDOCX()" class="btn btn-primary flex-1 sm:flex-none">Baixar Word</button>
       </div>
     </div>
   </div>
@@ -467,11 +512,18 @@
   const storage = getStorage(app);
   const auth = getAuth(app);
 
+  const STATUS_LIST = ['Recebido','Em Orçamento','Aguardando Aprovação','Aguardando Peça','Em Reparo','Pronto','Entregue'];
+
   const statusColors = {
     'Recebido':'bg-slate-100 text-slate-600','Em Orçamento':'bg-amber-100 text-amber-700',
     'Aguardando Aprovação':'bg-orange-100 text-orange-700','Aguardando Peça':'bg-red-100 text-red-700',
     'Em Reparo':'bg-blue-100 text-blue-700','Pronto':'bg-emerald-100 text-emerald-700',
     'Entregue':'bg-purple-100 text-purple-700'
+  };
+
+  const statusStripe = {
+    'Recebido':'#94a3b8','Em Orçamento':'#f59e0b','Aguardando Aprovação':'#f97316',
+    'Aguardando Peça':'#ef4444','Em Reparo':'#165EF0','Pronto':'#10b981','Entregue':'#a855f7'
   };
 
   const photoTypes = [
@@ -512,6 +564,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   let ordensCache = [];
   let currentOS = null;
   let termosAtuais = DEFAULT_TERMS;
+  let filtroStatus = 'Todas';
   const photoState = {};
   const signatures = { cliente:'', assistencia:'' };
   const signatureDirty = { cliente:false, assistencia:false };
@@ -527,29 +580,12 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   function icons(){ if(window.lucide) lucide.createIcons(); }
 
-  window.toggleMobileMenu = function(forceClose = false) {
-    const sidebar = document.getElementById('sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    if (forceClose === true) {
-      sidebar.classList.add('-translate-x-full');
-      backdrop.classList.add('hidden');
-    } else {
-      sidebar.classList.toggle('-translate-x-full');
-      backdrop.classList.toggle('hidden');
-    }
-  };
-
   window.showSection = function(section){
-    const sections = ['ordens', 'termos', 'financeiro', 'recibo'];
-    sections.forEach(s => {
+    ['ordens','termos','financeiro','recibo'].forEach(s => {
       document.getElementById('section-' + s).classList.toggle('hidden', section !== s);
-      const navBtn = document.getElementById('nav-' + s);
-      if(navBtn){
-        navBtn.className = section === s
-          ? 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-blue-50 text-brand font-semibold text-sm transition'
-          : 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 font-semibold text-sm transition';
-      }
     });
+    document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('is-active', b.dataset.nav === section));
+    window.scrollTo({ top: 0 });
     if(section === 'termos') carregarTermos();
     if(section === 'financeiro') filtrarFinanceiro(30);
   };
@@ -558,17 +594,17 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   window.adicionarItemWpp = function(desc = '', valor = '') {
     if (typeof desc !== 'string') desc = '';
     if (typeof valor !== 'number' && typeof valor !== 'string') valor = '';
-    
+
     const container = document.getElementById('wpp-itens-container');
     const div = document.createElement('div');
-    div.className = "flex gap-2 wpp-item-row";
-    
+    div.className = "grid grid-cols-[1fr_7rem_auto] gap-2 wpp-item-row";
+
     const safeDesc = desc.replace(/"/g, '&quot;');
-    
+
     div.innerHTML = `
-      <input type="text" class="wpp-item-desc flex-1 p-2 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm" placeholder="Descrição (Ex: Tela original)" value="${safeDesc}">
-      <input type="number" class="wpp-item-valor w-24 p-2 border border-slate-200 rounded-lg focus:outline-none focus:border-brand text-sm" placeholder="R$" step="0.01" value="${valor}">
-      <button type="button" onclick="this.parentElement.remove()" class="p-2 text-red-500 hover:bg-red-50 rounded-lg"><i data-lucide="trash" class="w-4 h-4"></i></button>
+      <input type="text" class="wpp-item-desc field" placeholder="Ex.: Tela original" value="${safeDesc}">
+      <input type="number" class="wpp-item-valor field" placeholder="R$" step="0.01" inputmode="decimal" value="${valor}">
+      <button type="button" onclick="this.parentElement.remove()" aria-label="Remover item" class="w-12 flex items-center justify-center rounded-xl text-red-500 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
     `;
     container.appendChild(div);
     icons();
@@ -579,16 +615,16 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const aparelho = document.getElementById('wpp-aparelho').value.trim();
     const frete = parseFloat(document.getElementById('wpp-frete').value) || 0;
     const maoObra = parseFloat(document.getElementById('wpp-mao-obra').value) || 0;
-    
+
     let texto = `*ORÇAMENTO / RECIBO - MACKSON TECH*\n\n`;
     if(nome) texto += `*Cliente:* ${nome}\n`;
     if(aparelho) texto += `*Aparelho:* ${aparelho}\n\n`;
     texto += `*Itens / Serviços:*\n`;
-    
+
     let totalItens = 0;
     const descricoes = document.querySelectorAll('.wpp-item-desc');
     const valores = document.querySelectorAll('.wpp-item-valor');
-    
+
     for (let i = 0; i < descricoes.length; i++) {
         let val = parseFloat(valores[i].value) || 0;
         let desc = descricoes[i].value.trim();
@@ -597,13 +633,13 @@ Este documento registra as condições da OS e não pretende afastar direitos as
             totalItens += val;
         }
     }
-    
+
     if(frete > 0) texto += `\n*Frete:* R$ ${frete.toFixed(2)}\n`;
     if(maoObra > 0) texto += `*Mão de Obra:* R$ ${maoObra.toFixed(2)}\n`;
-    
+
     const totalGeral = totalItens + frete + maoObra;
     texto += `\n*VALOR TOTAL:* *R$ ${totalGeral.toFixed(2)}*\n\nObrigado pela preferência!`;
-    
+
     document.getElementById('wpp-texto-gerado').value = texto;
   };
 
@@ -612,7 +648,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     if(!textarea.value) return alert("Gere a mensagem primeiro!");
     textarea.select();
     document.execCommand('copy');
-    alert("Texto copiado para a área de transferência! Cole no WhatsApp.");
+    alert("Texto copiado. Cole no WhatsApp.");
   };
 
   window.prepararReciboWpp = function(id) {
@@ -623,10 +659,10 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
     document.getElementById('wpp-nome').value = os.nome || '';
     document.getElementById('wpp-aparelho').value = os.aparelho || '';
-    
+
     document.getElementById('wpp-itens-container').innerHTML = '';
-    
-    adicionarItemWpp(os.defeito || 'Serviço de Reparo', os.totalPagar || 0);
+
+    adicionarItemWpp(os.defeito || 'Serviço de reparo', os.totalPagar || 0);
 
     document.getElementById('wpp-frete').value = '';
     document.getElementById('wpp-mao-obra').value = '';
@@ -638,7 +674,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   window.filtrarFinanceiro = function(dias = 30) {
     let inicio = new Date();
     let fim = new Date();
-    
+
     if (dias === 'mes') {
         inicio = new Date(fim.getFullYear(), fim.getMonth(), 1);
     } else if (typeof dias === 'number') {
@@ -674,7 +710,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       const snap = await getDoc(doc(db,'config','termos'));
       termosAtuais = snap.exists() && snap.data().texto ? snap.data().texto : DEFAULT_TERMS;
       document.getElementById('termos-editor').value = termosAtuais;
-      document.getElementById('termos-status').textContent = snap.exists() ? 'Termos carregados do Firebase.' : 'Usando termos padrão. Salve para gravar no Firebase.';
+      document.getElementById('termos-status').textContent = snap.exists() ? 'Termos carregados.' : 'Usando termos padrão. Salve para gravar.';
     }catch(e){
       console.error(e);
       document.getElementById('termos-editor').value = termosAtuais;
@@ -697,27 +733,27 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       termosAtuais = texto;
       status.textContent = 'Termos salvos com sucesso.';
     }catch(e){
-      console.error(e); alert('Erro ao salvar os termos no Firebase.');
+      console.error(e); alert('Erro ao salvar os termos.');
     }finally{ btn.disabled=false; btn.textContent='Salvar termos'; }
   };
 
-  function renderPhotoInputs(os = {}){
+  function renderPhotoInputs(){
     const grid = document.getElementById('photo-grid');
     grid.innerHTML = '';
     photoTypes.forEach(([key,label,icon]) => {
       const item = photoState[key] || {};
       grid.insertAdjacentHTML('beforeend',`
-        <div class="border border-slate-200 rounded-xl p-3">
+        <div class="border border-slate-200 rounded-2xl p-3 bg-white">
           <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold">${label}</span>
-            ${item.url ? '<span class="text-[10px] text-emerald-600 font-bold">SALVA</span>':''}
+            ${item.url ? '<span class="pill bg-emerald-100 text-emerald-700">Salva</span>':''}
           </div>
-          <div class="aspect-video bg-slate-50 rounded-lg overflow-hidden border border-slate-100 flex items-center justify-center mb-2">
-            ${item.url ? `<img src="${esc(item.url)}" class="w-full h-full object-cover cursor-pointer" onclick="window.open('${esc(item.url)}','_blank')">`
+          <div class="aspect-video bg-slate-50 rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center mb-2">
+            ${item.url ? `<img src="${esc(item.url)}" alt="${label}" class="w-full h-full object-cover cursor-pointer" onclick="window.open('${esc(item.url)}','_blank')">`
               : `<i data-lucide="${icon}" class="w-7 h-7 text-slate-300"></i>`}
           </div>
-          <input type="file" accept="image/*" capture="environment" data-photo-input="${key}" class="w-full text-[10px] text-slate-500">
-          ${item.url ? `<button type="button" onclick="removerFoto('${key}')" class="mt-2 w-full py-1.5 rounded-lg text-xs font-semibold text-red-600 bg-red-50">Remover referência</button>`:''}
+          <input type="file" accept="image/*" capture="environment" data-photo-input="${key}" class="w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold file:text-slate-700">
+          ${item.url ? `<button type="button" onclick="removerFoto('${key}')" class="mt-2 w-full min-h-[40px] rounded-xl text-xs font-semibold text-red-600 bg-red-50">Remover foto</button>`:''}
         </div>`);
     });
     grid.querySelectorAll('[data-photo-input]').forEach(input=>{
@@ -729,7 +765,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   function resetPhotoState(os={}){
     Object.keys(photoState).forEach(k=>delete photoState[k]);
     photoTypes.forEach(([key])=>photoState[key]={url:os.fotos?.[key]?.url || '', path:os.fotos?.[key]?.path || '', file:null});
-    renderPhotoInputs(os);
+    renderPhotoInputs();
   }
 
   window.removerFoto = function(key){
@@ -758,42 +794,99 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   document.getElementById('os-cpf').addEventListener('input',e=>e.target.value=formatCPF(e.target.value));
 
+  /* ----- LISTA DE OS: busca, filtro por status e resumo ----- */
+  function renderFiltros(){
+    document.getElementById('status-filtros').innerHTML = ['Todas', ...STATUS_LIST].map(s =>
+      `<button type="button" onclick="setFiltro('${s}')" class="chip ${s === filtroStatus ? 'is-active' : ''}">${s}</button>`
+    ).join('');
+  }
+
+  window.setFiltro = function(s){
+    filtroStatus = s;
+    renderFiltros();
+    renderLista();
+  };
+
+  function osFiltradas(){
+    const q = document.getElementById('os-busca').value.trim().toLowerCase();
+    return ordensCache.filter(os =>
+      (filtroStatus === 'Todas' || os.status === filtroStatus) &&
+      (!q || [os.nome, os.telefone, os.aparelho, os.marca, os.imei].some(v => String(v || '').toLowerCase().includes(q)))
+    );
+  }
+
+  function renderResumo(){
+    const abertas = ordensCache.filter(o => o.status !== 'Entregue').length;
+    const aReceber = ordensCache.reduce((soma, o) => soma + Number(o.valorPendente || 0), 0);
+    document.getElementById('resumo-os').textContent =
+      `${abertas} em aberto · ${money(aReceber)} a receber`;
+  }
+
+  function linhaOS(os){
+    const foto = os.fotos ? Object.values(os.fotos).find(x => x?.url) : null;
+    const isPago = os.situacaoPagamento === 'Pago' || (os.valorPendente <= 0 && os.valorFinal > 0);
+    const stripe = statusStripe[os.status] || '#94a3b8';
+    const statusCls = statusColors[os.status] || 'bg-slate-100 text-slate-600';
+    const pagamento = isPago
+      ? '<span class="pill bg-emerald-100 text-emerald-700">Pago</span>'
+      : `<span class="text-xs font-semibold text-red-600">Falta ${money(os.valorPendente)}</span>`;
+
+    return `
+      <article class="os-row" style="--stripe:${stripe}">
+        <div class="flex gap-3 p-4 pl-5">
+          ${foto
+            ? `<img src="${esc(foto.url)}" alt="" class="w-14 h-14 object-cover rounded-xl flex-shrink-0 bg-slate-100 cursor-pointer" onclick="window.open('${esc(foto.url)}','_blank')">`
+            : `<div class="w-14 h-14 rounded-xl flex-shrink-0 bg-slate-100 flex items-center justify-center"><i data-lucide="smartphone" class="w-6 h-6 text-slate-400"></i></div>`}
+          <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2">
+              <p class="font-semibold text-slate-900 truncate">${esc(os.nome)}</p>
+              <p class="font-semibold text-slate-900 whitespace-nowrap">${money(os.totalPagar)}</p>
+            </div>
+            <p class="text-sm text-slate-500 truncate">${esc(os.aparelho)} · ${esc(os.telefone)}</p>
+            <div class="mt-2 flex items-center gap-2 flex-wrap">
+              <span class="pill ${statusCls}">${esc(os.status)}</span>
+              ${pagamento}
+            </div>
+          </div>
+        </div>
+        <div class="os-actions">
+          <button class="act text-emerald-600" onclick="sendWhatsApp('${esc(os.telefone)}','${esc(os.nome)}','${esc(os.aparelho)}','${esc(os.status)}')"><i data-lucide="message-circle"></i>Status</button>
+          <button class="act text-indigo-600" onclick="prepararReciboWpp('${os.idDoc}')"><i data-lucide="receipt"></i>Recibo</button>
+          <button class="act text-blue-600" onclick="prepararEdicao('${os.idDoc}')"><i data-lucide="edit"></i>Editar</button>
+          <button class="act" onclick="abrirDocumentoPorId('${os.idDoc}')"><i data-lucide="file-signature"></i>Documento</button>
+          <button class="act danger" onclick="excluirOS('${os.idDoc}')"><i data-lucide="trash-2"></i>Excluir</button>
+        </div>
+      </article>`;
+  }
+
+  function renderLista(){
+    const box = document.getElementById('os-table-body');
+    const empty = document.getElementById('empty-state');
+    const lista = osFiltradas();
+    box.innerHTML = lista.map(linhaOS).join('');
+    empty.querySelector('p').textContent = ordensCache.length
+      ? 'Nenhuma OS encontrada para esta busca ou filtro.'
+      : 'Nenhuma Ordem de Serviço cadastrada.';
+    empty.style.display = lista.length ? 'none' : 'flex';
+    icons();
+  }
+
+  document.getElementById('os-busca').addEventListener('input', renderLista);
+
   window.carregarOS = async function(){
-    const tbody = document.getElementById('os-table-body'), empty=document.getElementById('empty-state'), loading=document.getElementById('loading-state');
-    loading.style.display='flex'; empty.style.display='none'; tbody.innerHTML='';
+    const loading = document.getElementById('loading-state'), empty = document.getElementById('empty-state');
+    loading.style.display = 'flex'; empty.style.display = 'none';
+    document.getElementById('os-table-body').innerHTML = '';
     try{
       const snap = await getDocs(query(collection(db,'ordens'),orderBy('atualizadoEm','desc')));
       ordensCache = snap.docs.map(d=>({idDoc:d.id,...d.data()}));
-      loading.style.display='none';
-      if(!ordensCache.length){ empty.style.display='flex'; return; }
-      ordensCache.forEach(os=>{
-        const foto = os.fotos ? Object.values(os.fotos).find(x=>x?.url) : null;
-        const color = statusColors[os.status] || 'bg-slate-100 text-slate-600';
-        const isPago = os.situacaoPagamento === 'Pago' || (os.valorPendente <= 0 && os.valorFinal > 0);
-        
-        const statusPagamentoHtml = isPago 
-          ? `<p class="font-semibold">${money(os.totalPagar)}</p><span class="inline-block mt-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded uppercase">Pago</span>`
-          : `<p class="font-semibold">${money(os.totalPagar)}</p><p class="text-xs text-red-500">Pendente: ${money(os.valorPendente)}</p>`;
-
-        const tr=document.createElement('tr'); tr.className='hover:bg-slate-50 transition';
-        tr.innerHTML=`
-          <td class="p-4">${foto ? `<img src="${esc(foto.url)}" class="w-10 h-10 object-cover rounded-lg border cursor-pointer" onclick="window.open('${esc(foto.url)}','_blank')">` : `<div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center"><i data-lucide="image-off" class="w-4 h-4 text-slate-400"></i></div>`}</td>
-          <td class="p-4"><p class="font-bold text-slate-900">${esc(os.nome)}</p><p class="text-xs text-slate-500">${esc(os.telefone)}${os.cpf?' • CPF '+esc(os.cpf):''}</p></td>
-          <td class="p-4"><p class="font-medium">${esc(os.aparelho)}</p><p class="text-xs text-slate-500 truncate max-w-[220px]">${esc(os.defeito)}</p></td>
-          <td class="p-4">${statusPagamentoHtml}</td>
-          <td class="p-4"><span class="px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase ${color}">${esc(os.status)}</span></td>
-          <td class="p-4 text-right whitespace-nowrap">
-            <button onclick="sendWhatsApp('${esc(os.telefone)}','${esc(os.nome)}','${esc(os.aparelho)}','${esc(os.status)}')" class="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Status WhatsApp"><i data-lucide="message-circle" class="w-5 h-5"></i></button>
-            <button onclick="prepararReciboWpp('${os.idDoc}')" class="p-2 text-indigo-500 hover:bg-indigo-50 rounded-lg" title="Gerar Recibo"><i data-lucide="receipt" class="w-5 h-5"></i></button>
-            <button onclick="prepararEdicao('${os.idDoc}')" class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Editar"><i data-lucide="edit" class="w-5 h-5"></i></button>
-            <button onclick="abrirDocumentoPorId('${os.idDoc}')" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg" title="Documento"><i data-lucide="file-signature" class="w-5 h-5"></i></button>
-            <button onclick="excluirOS('${os.idDoc}')" class="p-2 text-red-500 hover:bg-red-50 rounded-lg" title="Excluir"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
-          </td>`;
-        tbody.appendChild(tr);
-      });
-      icons();
+      loading.style.display = 'none';
+      renderResumo();
+      renderFiltros();
+      renderLista();
     }catch(e){
-      console.error(e); loading.innerHTML='<p class="text-red-500 text-xs p-6">Erro ao carregar. Verifique a conexão e as Security Rules do Firestore.</p>';
+      console.error(e);
+      loading.innerHTML = '<p class="text-red-600 text-sm p-6 text-center">Erro ao carregar. Verifique a conexão e as Security Rules do Firestore.</p>';
     }
   };
 
@@ -885,10 +978,10 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('os-pago').value=os.valorPago||0; document.getElementById('os-pagamento').value=os.formaPagamento||'';
     document.getElementById('os-situacao-pagamento').value=os.situacaoPagamento||'Pendente';
     document.getElementById('os-custo-pecas').value=os.custoPecas||0; document.getElementById('os-custo-frete').value=os.custoFrete||0;
-    document.getElementById('modal-title').textContent='Editar Ordem de Serviço'; document.getElementById('modal-os-id').textContent='ID: '+id;
+    document.getElementById('modal-title').textContent='Editar ordem de serviço'; document.getElementById('modal-os-id').textContent='ID: '+id;
     document.getElementById('document-section').classList.remove('hidden'); document.getElementById('btn-doc-nova').classList.add('hidden');
     currentOS={...os}; resetPhotoState(os); calcFinance();
-    
+
     document.getElementById('os-modal').style.display='flex';
     icons();
 
@@ -968,21 +1061,21 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   window.salvarAssinatura = async function(type){
     const id = document.getElementById('os-id').value;
     if(!id){ alert('Salve a OS primeiro para vincular a assinatura.'); return; }
-    
+
     const c = document.getElementById('signature-' + type);
     const data = c.toDataURL('image/png');
-    
+
     signatures[type] = data;
     const os = ordensCache.find(o => o.idDoc === id) || currentOS || {};
     const assinaturas = { ...(os.assinaturas || {}), [type]: data };
-    
+
     try {
       await updateDoc(doc(db, 'ordens', id), { assinaturas, atualizadoEm: new Date().toISOString() });
-      const idx = ordensCache.findIndex(o => o.idDoc === id); 
+      const idx = ordensCache.findIndex(o => o.idDoc === id);
       if(idx >= 0) ordensCache[idx].assinaturas = assinaturas;
       signatureDirty[type] = false;
-      document.getElementById(type + '-sign-status').textContent = 'Assinatura salva na OS com sucesso.';
-      alert('Assinatura salva com sucesso!');
+      document.getElementById(type + '-sign-status').textContent = 'Assinatura salva na OS.';
+      alert('Assinatura salva com sucesso.');
     } catch(e) {
       console.error(e);
       alert('Erro ao salvar assinatura.');
@@ -992,7 +1085,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   window.openModal = function(){
     document.getElementById('os-form').reset();document.getElementById('os-id').value='';
     document.getElementById('os-custo-pecas').value=0; document.getElementById('os-custo-frete').value=0;
-    document.getElementById('modal-title').textContent='Nova Ordem de Serviço';document.getElementById('modal-os-id').textContent='';
+    document.getElementById('modal-title').textContent='Nova ordem de serviço';document.getElementById('modal-os-id').textContent='';
     document.getElementById('document-section').classList.add('hidden');document.getElementById('btn-doc-nova').classList.remove('hidden');
     signatures.cliente=''; signatures.assistencia=''; resetPhotoState({}); calcFinance(); currentOS=null;
     document.getElementById('os-modal').style.display='flex';
@@ -1001,7 +1094,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   window.abrirDocumentoNovaOS = function(){ alert('Primeiro salve a OS. Depois você poderá gerar o documento e colher as assinaturas.'); };
   window.closeModal = function(){ document.getElementById('os-modal').style.display='none'; };
-  
+
   window.excluirOS = async function(id){
     if(!confirm('Deseja realmente excluir esta OS e seus registros?')) return;
     try { await deleteDoc(doc(db, 'ordens', id)); await carregarOS(); } catch(e){ console.error(e); alert('Erro ao excluir.'); }
@@ -1018,7 +1111,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   };
 
   function osById(id){ return ordensCache.find(o => o.idDoc === id) || null; }
-  
+
   window.abrirDocumentoPorId = function(id){
     const os = osById(id); if(!os) return;
     currentOS = os;
@@ -1026,7 +1119,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('document-modal').style.display='flex';
     icons();
   };
-  
+
   window.openDocumentPreview = function(){
     const id = document.getElementById('os-id').value;
     const os = osById(id) || currentOS;
@@ -1035,7 +1128,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     document.getElementById('document-modal').style.display='flex';
     icons();
   };
-  
+
   window.closeDocumentPreview = function(){ document.getElementById('document-modal').style.display='none'; };
 
   function documentData(os){
@@ -1047,7 +1140,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     };
   }
 
-  // ATUALIZADO: HTML REDESENHADO PARA CABER EM 1 PÁGINA A4
+  // Documento em uma página A4
   function buildDocumentHTML(os){
     const d = documentData(os);
     const fotos = Object.entries(d.fotos).filter(([,v])=>v?.url);
@@ -1057,23 +1150,23 @@ Este documento registra as condições da OS e não pretende afastar direitos as
         <div><h1 class="text-lg sm:text-xl font-bold uppercase">MACKSON TECHNOLOGY</h1><p class="text-[10px] text-slate-500">ORDEM DE SERVIÇO E AUTORIZAÇÃO</p></div>
         <div class="sm:text-right"><p class="font-bold text-sm">OS #${esc(os.idDoc)}</p><p class="text-[10px]">${esc(d.data)}</p></div>
       </div>
-      
+
       <h2 class="font-bold uppercase border-b pb-1 mb-1 text-[11px] sm:text-xs">1. Cliente</h2>
       <p class="text-[11px] sm:text-xs"><b>Nome:</b> ${esc(d.nome)} &nbsp;&nbsp; <b>WhatsApp:</b> ${esc(d.telefone)} ${d.cpf?`&nbsp;&nbsp; <b>CPF:</b> ${esc(d.cpf)}`:''}</p>
-      
+
       <h2 class="font-bold uppercase border-b pb-1 mt-3 mb-1 text-[11px] sm:text-xs">2. Aparelho</h2>
       <p class="text-[11px] sm:text-xs"><b>Marca/Modelo:</b> ${esc(d.marca||'Não informado')} - ${esc(d.aparelho)} &nbsp;&nbsp; <b>IMEI/Série:</b> ${esc(d.imei||'Não informado')} / ${esc(d.serial||'Não informado')}</p>
       <p class="text-[11px] sm:text-xs"><b>Defeito:</b> ${nl2br(d.defeito)}</p>
       <p class="text-[11px] sm:text-xs"><b>Estado Físico:</b> ${nl2br(d.estadoFisico||'Não informado')} &nbsp;&nbsp; <b>Acessórios:</b> ${nl2br(d.acessorios||'Não informado')}</p>
-      
+
       ${fotos.length?`<h2 class="font-bold uppercase border-b pb-1 mt-3 mb-1 text-[11px] sm:text-xs">3. Registro Fotográfico</h2><div class="grid grid-cols-4 gap-2">${fotos.map(([k,v])=>`<div><img src="${esc(v.url)}" class="w-full h-16 object-cover rounded border"><p class="text-[8px] text-center mt-0.5">${esc(photoTypes.find(x=>x[0]===k)?.[1]||k)}</p></div>`).join('')}</div>`:''}
-      
+
       <h2 class="font-bold uppercase border-b pb-1 mt-3 mb-1 text-[11px] sm:text-xs">4. Termos e Condições</h2>
       <div class="whitespace-normal text-[9px] leading-[1.2] text-justify text-slate-700">${terms}</div>
-      
+
       <h2 class="font-bold uppercase border-b pb-1 mt-3 mb-1 text-[11px] sm:text-xs">5. Informações do Serviço</h2>
       <p class="text-[11px] sm:text-xs"><b>Status:</b> ${esc(d.status)} &nbsp;&nbsp; <b>Total:</b> ${money(d.totalPagar)} &nbsp;&nbsp; <b>Pago:</b> ${money(d.valorPago)} &nbsp;&nbsp; <b>Pendente:</b> ${money(d.valorPendente)} &nbsp;&nbsp; <b>Forma:</b> ${esc(d.formaPagamento||'Não informado')}</p>
-      
+
       <p class="mt-3 text-[9px] text-slate-500 text-center">Este documento registra as informações e o aceite relacionados à presente Ordem de Serviço.</p>
       <div class="grid grid-cols-2 gap-8 mt-4">
         <div class="text-center"><div class="h-10 flex items-end justify-center">${d.assinaturas?.cliente?`<img src="${esc(d.assinaturas.cliente)}" class="max-h-10 max-w-full">`:''}</div><div class="border-t border-slate-900 pt-1 text-[10px]">Assinatura do cliente</div></div>
@@ -1082,19 +1175,18 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     </div>`;
   }
 
-  // FIX MOBILE PRINT (Adicionado delay nativo)
   window.printOS = function(){
     const os = currentOS || osById(document.getElementById('os-id').value);
     if(!os){ alert('Salve a OS primeiro.'); return; }
     document.getElementById('print-document').innerHTML = buildDocumentHTML(os);
     document.getElementById('print-document').classList.remove('hidden');
-    setTimeout(() => { 
-        window.print(); 
-        setTimeout(() => document.getElementById('print-document').classList.add('hidden'), 500); 
-    }, 400); // Delay permite a renderização em mobile antes do pop-up
+    setTimeout(() => {
+        window.print();
+        setTimeout(() => document.getElementById('print-document').classList.add('hidden'), 500);
+    }, 400);
   };
 
-  // FIX MOBILE DOWNLOAD (Substituição da lib falha no mobile por MIME HTML-Word nativo)
+  // Download como .doc (HTML com MIME do Word), que funciona no celular
   window.downloadDOCX = async function(){
     const os = currentOS || osById(document.getElementById('os-id').value);
     if(!os){ alert('Salve a OS primeiro.'); return; }
@@ -1103,7 +1195,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Ordem de Servico</title></head><body>";
       const footer = "</body></html>";
       const sourceHTML = header + htmlContent + footer;
-      
+
       const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
       const fileDownload = document.createElement("a");
       document.body.appendChild(fileDownload);
@@ -1123,7 +1215,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const original = btn.innerHTML;
 
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i><span>Entrando com o Google...</span>';
+    btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i><span>Entrando...</span>';
     err.classList.add('hidden');
     icons();
 
