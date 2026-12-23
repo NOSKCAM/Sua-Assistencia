@@ -35,6 +35,12 @@
         <div class="flex flex-wrap gap-2 mt-3">
           <button id="btn-30" class="btn btn-primary">Liberar 30 dias</button>
         </div>
+        <div class="flex flex-wrap items-end gap-2 mt-4">
+          <label class="text-sm text-slate-600">Ou escolha a data de vencimento
+            <input id="data-venc" type="date" class="mt-1 !w-auto">
+          </label>
+          <button id="btn-data" class="btn btn-ghost">Definir vencimento</button>
+        </div>
         <p id="admin-msg" class="text-sm text-slate-600 mt-3"></p>
       </div>
 
@@ -113,11 +119,17 @@
       }
     }
 
-    async function renovar(uid, nome) {
+    async function renovar(uid, nome, dataFixa) {
       const snap = await getDoc(doc(db, 'licencas', uid));
       const atual = snap.exists() ? snap.data() : {};
-      const base = atual.validaAte && new Date(atual.validaAte) > new Date() ? new Date(atual.validaAte) : new Date();
-      const nova = new Date(base.getTime() + 30 * DIA).toISOString();
+      let nova;
+      if (dataFixa) {
+        // Vence no fim do dia escolhido (horário de Brasília)
+        nova = new Date(dataFixa + 'T23:59:59-03:00').toISOString();
+      } else {
+        const base = atual.validaAte && new Date(atual.validaAte) > new Date() ? new Date(atual.validaAte) : new Date();
+        nova = new Date(base.getTime() + 30 * DIA).toISOString();
+      }
       await setDoc(doc(db, 'licencas', uid), { ...atual, nome: nome || atual.nome || '', validaAte: nova, bloqueado: false, atualizadoEm: new Date().toISOString() });
       $('admin-msg').textContent = 'Licença estendida até ' + new Date(nova).toLocaleDateString('pt-BR') + '.';
       carregarLista();
@@ -134,6 +146,13 @@
       const uid = $('novo-uid').value.trim();
       if (!uid) return $('admin-msg').textContent = 'Informe o código do cliente.';
       await renovar(uid, $('novo-nome').value.trim());
+    });
+    $('btn-data').addEventListener('click', async () => {
+      const uid = $('novo-uid').value.trim();
+      const data = $('data-venc').value;
+      if (!uid) return $('admin-msg').textContent = 'Informe o código do cliente.';
+      if (!data) return $('admin-msg').textContent = 'Escolha a data de vencimento.';
+      await renovar(uid, $('novo-nome').value.trim(), data);
     });
     $('btn-atualizar').addEventListener('click', carregarLista);
 
