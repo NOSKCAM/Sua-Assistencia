@@ -193,6 +193,7 @@
           <h1 id="inicio-saudacao" class="font-display text-3xl sm:text-4xl font-bold tracking-tight mt-1">Bem-vindo.</h1>
         </div>
 
+        <div id="aviso-backup" class="hidden mx-4 sm:mx-8 mt-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm"></div>
         <div class="px-4 sm:px-8 mt-6 grid gap-4 lg:grid-cols-5">
           <div class="lg:col-span-3 bg-ink text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-900/10">
             <div class="flex items-end justify-between gap-4">
@@ -236,6 +237,20 @@
             <button onclick="irParaStatus('Pronto')" class="text-sm font-semibold text-brand px-2 py-1">Ver todas</button>
           </div>
           <div id="inicio-prontas" class="grid gap-2 md:grid-cols-2"></div>
+        </div>
+
+        <div class="px-4 sm:px-8 pb-8">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <h2 class="font-display font-bold text-lg">Dados e backup</h2>
+            <p class="text-sm text-slate-500 mt-1">Seus dados ficam só neste aparelho. Faça backup com frequência e guarde o arquivo onde quiser: Google Drive, Dropbox, iCloud ou outro.</p>
+            <div class="grid gap-2 sm:grid-cols-3 mt-4">
+              <button onclick="fazerBackup()" class="btn btn-primary">Fazer backup</button>
+              <button onclick="restaurarBackup()" class="btn btn-ghost">Restaurar backup</button>
+              <button onclick="migrarFirebaseAntigo()" class="btn btn-ghost">Trazer dados antigos</button>
+            </div>
+            <p id="backup-status" class="text-xs text-slate-500 mt-3"></p>
+            <input type="file" id="backup-arquivo" accept="application/json,.json" class="hidden">
+          </div>
         </div>
       </section>
 
@@ -649,11 +664,6 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
   import {
-    getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc,
-    getDoc, setDoc, query, orderBy
-  } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-  import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
-  import {
     getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut
   } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
@@ -667,8 +677,94 @@
   };
 
   const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-  const storage = getStorage(app);
+  // Banco local: cada conta tem o seu, dentro do próprio aparelho
+  const LOCAL = {
+    db: null,
+    abrir(uid){
+      return new Promise((ok, erro) => {
+        const req = indexedDB.open('mackson-os-' + uid, 1);
+        req.onupgradeneeded = () => ['ordens','modelos','config'].forEach(n => req.result.createObjectStore(n, { keyPath: 'id' }));
+        req.onsuccess = () => { this.db = req.result; ok(); };
+        req.onerror = () => erro(req.error);
+      });
+    },
+    fechar(){ this.db?.close(); this.db = null; },
+    tudo(loja){
+      return new Promise((ok, erro) => {
+        const r = this.db.transaction(loja).objectStore(loja).getAll();
+        r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+      });
+    },
+    ler(loja, id){
+      return new Promise((ok, erro) => {
+        const r = this.db.transaction(loja).objectStore(loja).get(id);
+        r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+      });
+    },
+    salvar(loja, obj){ return this.gravar({ [loja]: [obj] }, false); },
+    remover(loja, id){
+      return new Promise((ok, erro) => {
+        const t = this.db.transaction(loja, 'readwrite');
+        t.objectStore(loja).delete(id);
+        t.oncomplete = () => ok(); t.onerror = () => erro(t.error);
+      });
+    },
+    gravar(porLoja, limpar){
+      return new Promise((ok, erro) => {
+        const lojas = ['ordens','modelos','config'];
+        const t = this.db.transaction(lojas, 'readwrite');
+        lojas.forEach(l => {
+          const os = t.objectStore(l);
+          if (limpar) os.clear();
+          (porLoja[l] || []).forEach(x => os.put(x));
+        });
+        t.oncomplete = () => ok(); t.onerror = () => erro(t.error);
+      });
+    },
+    mesclar(d){ return this.gravar(d, false); },
+    substituirTudo(d){ return this.gravar(d, true); }
+  };
+
+  // Reduz a foto para caber bem no aparelho (lado máximo de 1280px, JPEG)
+  function comprimirImagem(file, lado = 1280){
+    return new Promise((ok, erro) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const escala = Math.min(1, lado / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * escala);
+        c.height = Math.round(img.height * escala);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('imagem inválida')); };
+      img.src = url;
+    });
+  }
+
+  function blobParaDataURL(blob){
+    return new Promise((ok, erro) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result); r.onerror = erro;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  // Traz uma foto de um endereço externo (ex.: Firebase antigo) para dentro do aparelho
+  async function converterUrl(url){
+    if (!url || url.startsWith('data:')) return url;
+    try { return await blobParaDataURL(await (await fetch(url)).blob()); }
+    catch(e){ return url; }
+  }
+  async function converterFotos(fotos){
+    const out = {};
+    for (const [k, v] of Object.entries(fotos)) {
+      if (v?.url) out[k] = { ...v, url: await converterUrl(v.url) };
+    }
+    return out;
+  }
   const auth = getAuth(app);
 
   const STATUS_LIST = ['Recebido','Em Orçamento','Aguardando Aprovação','Aguardando Peça','Em Reparo','Pronto','Entregue'];
@@ -731,8 +827,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   async function carregarEmpresa(){
     try{
-      const snap = await getDoc(doc(db,'config','empresa'));
-      if(snap.exists() && snap.data().nome) nomeEmpresa = snap.data().nome;
+      const reg = await LOCAL.ler('config', 'empresa');
+      if(reg?.nome) nomeEmpresa = reg.nome;
     }catch(e){ console.warn('Nome da empresa não carregou', e); }
     aplicarNomeEmpresa();
   }
@@ -741,7 +837,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const nome = document.getElementById('empresa-nome').value.trim();
     if(!nome) return alert('Digite o nome da empresa.');
     try{
-      await setDoc(doc(db,'config','empresa'), { nome, atualizadoEm: new Date().toISOString() }, { merge: true });
+      await LOCAL.salvar('config', { id: 'empresa', nome, atualizadoEm: new Date().toISOString() });
       nomeEmpresa = nome;
       aplicarNomeEmpresa();
       alert('Nome da empresa salvo.');
@@ -933,14 +1029,14 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   /* ----- CORE DA APLICAÇÃO ----- */
   async function carregarTermos(){
     try{
-      const snap = await getDoc(doc(db,'config','termos'));
-      termosAtuais = snap.exists() && snap.data().texto ? snap.data().texto : DEFAULT_TERMS;
+      const reg = await LOCAL.ler('config', 'termos');
+      termosAtuais = reg?.texto || DEFAULT_TERMS;
       document.getElementById('termos-editor').value = termosAtuais;
-      document.getElementById('termos-status').textContent = snap.exists() ? 'Termos carregados.' : 'Usando termos padrão. Salve para gravar.';
+      document.getElementById('termos-status').textContent = reg ? 'Termos carregados deste aparelho.' : 'Usando termos padrão. Salve para gravar.';
     }catch(e){
       console.error(e);
       document.getElementById('termos-editor').value = termosAtuais;
-      document.getElementById('termos-status').textContent = 'Não foi possível carregar os termos. Verifique as regras do Firestore.';
+      document.getElementById('termos-status').textContent = 'Não foi possível carregar os termos.';
     }
   }
 
@@ -951,13 +1047,9 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     if(!texto) return alert('O texto dos termos não pode ficar vazio.');
     btn.disabled = true; btn.textContent = 'Salvando...';
     try{
-      await setDoc(doc(db,'config','termos'),{
-        texto,
-        atualizadoEm: new Date().toISOString(),
-        atualizadoPor: auth.currentUser?.uid || null
-      },{merge:true});
+      await LOCAL.salvar('config', { id: 'termos', texto, atualizadoEm: new Date().toISOString() });
       termosAtuais = texto;
-      status.textContent = 'Termos salvos com sucesso.';
+      status.textContent = 'Termos salvos neste aparelho.';
     }catch(e){
       console.error(e); alert('Erro ao salvar os termos.');
     }finally{ btn.disabled=false; btn.textContent='Salvar termos'; }
@@ -1142,22 +1234,23 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     loading.style.display = 'flex'; empty.style.display = 'none';
     document.getElementById('os-table-body').innerHTML = '';
     try{
-      const snap = await getDocs(query(collection(db,'ordens'),orderBy('atualizadoEm','desc')));
-      ordensCache = snap.docs.map(d=>{
-        const o = {idDoc:d.id,...d.data()};
-        if(!o.pagamentos) o.pagamentos = Number(o.valorPago||0) > 0
-          ? [{valor:Number(o.valorPago), forma:o.formaPagamento||'', data:o.atualizadoEm||o.criadoEm, legado:true}]
+      const lista = await LOCAL.tudo('ordens');
+      ordensCache = lista.map(o => {
+        const r = { ...o, idDoc: o.id };
+        if (!r.pagamentos) r.pagamentos = Number(r.valorPago || 0) > 0
+          ? [{ valor: Number(r.valorPago), forma: r.formaPagamento || '', data: r.atualizadoEm || r.criadoEm, legado: true }]
           : [];
-        return o;
-      });
+        return r;
+      }).sort((a, b) => String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')));
       loading.style.display = 'none';
       renderResumo();
       renderFiltros();
       renderLista();
       renderInicio();
+      atualizarAvisoBackup();
     }catch(e){
       console.error(e);
-      loading.innerHTML = '<p class="text-red-600 text-sm p-6 text-center">Erro ao carregar. Verifique a conexão e as Security Rules do Firestore.</p>';
+      loading.innerHTML = '<p class="text-red-600 text-sm p-6 text-center">Não foi possível abrir os dados deste aparelho.</p>';
     }
   };
 
@@ -1192,22 +1285,13 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     };
   }
 
-  async function uploadPhotos(idDoc, oldFotos={}){
-    const fotos={...oldFotos};
-    for(const [key] of photoTypes){
-      const st=photoState[key];
-      if(!st) continue;
-      if(st.remove && st.path){
-        try{ await deleteObject(ref(storage,st.path)); }catch(e){ console.warn('Falha ao remover foto',e); }
-        delete fotos[key];
-      }
-      if(st.file){
-        const file=st.file;
-        const safe=file.name.replace(/[^\w.\-]+/g,'_');
-        const path=`ordens/${idDoc}/fotos/${key}_${Date.now()}_${safe}`;
-        const snap=await uploadBytes(ref(storage,path),file);
-        fotos[key]={url:await getDownloadURL(snap.ref),path};
-      }
+  async function montarFotos(antigas = {}){
+    const fotos = { ...antigas };
+    for (const [key] of photoTypes){
+      const st = photoState[key];
+      if (!st) continue;
+      if (st.remove) delete fotos[key];
+      if (st.file) fotos[key] = { url: await comprimirImagem(st.file), path: '' };
     }
     return fotos;
   }
@@ -1217,24 +1301,25 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     if(!document.getElementById('os-aparelho').value){ alert('Escolha o aparelho antes de salvar.'); return; }
     const btn=document.getElementById('btn-salvar'); btn.disabled=true; btn.textContent='Salvando...';
     try{
-      let id=document.getElementById('os-id').value;
-      const existing=id ? ordensCache.find(o=>o.idDoc===id) : null;
-      const data=getFormData();
-      if(!id){
-        const refDoc=await addDoc(collection(db,'ordens'),{...data,usuarioId:auth.currentUser.uid,criadoEm:new Date().toISOString()});
-        id=refDoc.id;
-      }else{
-        const fotos=await uploadPhotos(id,existing?.fotos||{});
-        await updateDoc(doc(db,'ordens',id),{...data,fotos,usuarioId:existing?.usuarioId||auth.currentUser.uid});
-      }
-      if(!existing){
-        const fotos=await uploadPhotos(id,{});
-        await updateDoc(doc(db,'ordens',id),{fotos});
-      }
-      currentOS={idDoc:id,...getFormData(),...(ordensCache.find(o=>o.idDoc===id)||{})};
+      let id = document.getElementById('os-id').value;
+      const existing = id ? ordensCache.find(o => o.idDoc === id) : null;
+      if(!id) id = crypto.randomUUID();
+      const registro = {
+        ...(existing || {}),
+        ...getFormData(),
+        id, idDoc: id,
+        fotos: await montarFotos(existing?.fotos || {}),
+        usuarioId: existing?.usuarioId || auth.currentUser?.uid || null,
+        criadoEm: existing?.criadoEm || new Date().toISOString(),
+        assinaturas: existing?.assinaturas || {}
+      };
+      delete registro.idDoc;
+      registro.idDoc = id;
+      await LOCAL.salvar('ordens', registro);
+      currentOS = { ...registro };
       closeModal(); await carregarOS();
       alert('OS salva com sucesso.');
-    }catch(e){ console.error(e); alert('Erro ao salvar a OS. Verifique o console e as regras do Firebase.'); }
+    }catch(e){ console.error(e); alert('Erro ao salvar a OS neste aparelho.'); }
     finally{ btn.disabled=false; btn.textContent='Salvar OS'; }
   };
 
@@ -1336,17 +1421,15 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const id = document.getElementById('os-id').value;
     if(!id){ alert('Salve a OS primeiro para vincular a assinatura.'); return; }
 
-    const c = document.getElementById('signature-' + type);
-    const data = c.toDataURL('image/png');
-
+    const data = document.getElementById('signature-' + type).toDataURL('image/png');
     signatures[type] = data;
-    const os = ordensCache.find(o => o.idDoc === id) || currentOS || {};
-    const assinaturas = { ...(os.assinaturas || {}), [type]: data };
-
     try {
-      await updateDoc(doc(db, 'ordens', id), { assinaturas, atualizadoEm: new Date().toISOString() });
+      const os = await LOCAL.ler('ordens', id);
+      if(!os) return alert('OS não encontrada.');
+      os.assinaturas = { ...(os.assinaturas || {}), [type]: data };
+      await LOCAL.salvar('ordens', os);
       const idx = ordensCache.findIndex(o => o.idDoc === id);
-      if(idx >= 0) ordensCache[idx].assinaturas = assinaturas;
+      if(idx >= 0) ordensCache[idx].assinaturas = os.assinaturas;
       signatureDirty[type] = false;
       document.getElementById(type + '-sign-status').textContent = 'Assinatura salva na OS.';
       alert('Assinatura salva com sucesso.');
@@ -1373,7 +1456,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   window.excluirOS = async function(id){
     if(!confirm('Deseja realmente excluir esta OS e seus registros?')) return;
-    try { await deleteDoc(doc(db, 'ordens', id)); await carregarOS(); } catch(e){ console.error(e); alert('Erro ao excluir.'); }
+    try { await LOCAL.remover('ordens', id); await carregarOS(); } catch(e){ console.error(e); alert('Erro ao excluir.'); }
   };
 
   window.sendWhatsApp = function(telefone, nome, aparelho, status){
@@ -1480,6 +1563,104 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       fileDownload.click();
       document.body.removeChild(fileDownload);
     }catch(e){ console.error(e); alert('Erro ao gerar documento no celular.'); }
+  };
+
+  /* ----- BACKUP ----- */
+  function setBackupStatus(texto){ document.getElementById('backup-status').textContent = texto; }
+
+  function atualizarAvisoBackup(){
+    const ultimo = localStorage.getItem('ultimoBackup');
+    const aviso = document.getElementById('aviso-backup');
+    const dias = ultimo ? (Date.now() - new Date(ultimo).getTime()) / 86400000 : Infinity;
+    aviso.classList.toggle('hidden', dias < 7);
+    aviso.textContent = ultimo
+      ? `Último backup há ${Math.floor(dias)} dia(s). Faça um novo backup e guarde o arquivo em um lugar seguro.`
+      : 'Você ainda não fez nenhum backup. Os dados ficam só neste aparelho.';
+  }
+
+  window.fazerBackup = async function(){
+    try{
+      const dados = {
+        app: 'mackson-os', versao: 1, exportadoEm: new Date().toISOString(),
+        ordens: await LOCAL.tudo('ordens'),
+        modelos: await LOCAL.tudo('modelos'),
+        config: await LOCAL.tudo('config')
+      };
+      const nome = `backup-mackson-${new Date().toISOString().slice(0, 10)}.json`;
+      const arquivo = new File([JSON.stringify(dados)], nome, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [arquivo] })){
+        await navigator.share({ files: [arquivo], title: 'Backup dos dados' });
+      } else {
+        const url = URL.createObjectURL(arquivo);
+        const a = document.createElement('a');
+        a.href = url; a.download = nome;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      localStorage.setItem('ultimoBackup', new Date().toISOString());
+      setBackupStatus(`Backup gerado: ${dados.ordens.length} OS e ${dados.modelos.length} modelos.`);
+      atualizarAvisoBackup();
+    }catch(e){
+      if (e?.name === 'AbortError') return;
+      console.error(e);
+      alert('Não foi possível fazer o backup.');
+    }
+  };
+
+  window.restaurarBackup = function(){ document.getElementById('backup-arquivo').click(); };
+
+  document.getElementById('backup-arquivo').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    try{
+      const dados = JSON.parse(await file.text());
+      if(dados.app !== 'mackson-os' || !Array.isArray(dados.ordens)) throw new Error('arquivo inválido');
+      const qtdModelos = (dados.modelos || []).length;
+      if(!confirm(`Restaurar ${dados.ordens.length} OS e ${qtdModelos} modelos? Os dados atuais deste aparelho serão substituídos.`)) return;
+      await LOCAL.substituirTudo({ ordens: dados.ordens, modelos: dados.modelos || [], config: dados.config || [] });
+      await recarregarTudo();
+      setBackupStatus('Backup restaurado.');
+    }catch(err){
+      console.error(err);
+      alert('Não consegui restaurar. Confira se o arquivo é um backup deste sistema.');
+    }
+  });
+
+  // Traz OS, modelos e termos do Firebase antigo para o aparelho (uma vez só)
+  window.migrarFirebaseAntigo = async function(){
+    if(!confirm('Trazer as OS, modelos e termos do sistema antigo (Firebase) para este aparelho?')) return;
+    setBackupStatus('Lendo os dados antigos...');
+    try{
+      const fs = await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js');
+      const fsDb = fs.getFirestore(app);
+      const ordensSnap = await fs.getDocs(fs.collection(fsDb, 'ordens'));
+      const modelosSnap = await fs.getDocs(fs.collection(fsDb, 'modelos')).catch(() => null);
+      const ordens = [];
+      for (const d of ordensSnap.docs){
+        const o = { ...d.data(), id: d.id, idDoc: d.id };
+        o.fotos = await converterFotos(o.fotos || {});
+        ordens.push(o);
+      }
+      const modelos = [];
+      for (const d of (modelosSnap?.docs || [])){
+        const m = { ...d.data(), id: d.id };
+        if (m.foto) m.foto = await converterUrl(m.foto);
+        modelos.push(m);
+      }
+      const config = [];
+      const termos = await fs.getDoc(fs.doc(fsDb, 'config', 'termos')).catch(() => null);
+      if (termos?.exists()) config.push({ id: 'termos', ...termos.data() });
+      const empresa = await fs.getDoc(fs.doc(fsDb, 'config', 'empresa')).catch(() => null);
+      if (empresa?.exists()) config.push({ id: 'empresa', ...empresa.data() });
+
+      await LOCAL.mesclar({ ordens, modelos, config });
+      await recarregarTudo();
+      setBackupStatus(`Pronto: ${ordens.length} OS e ${modelos.length} modelos trazidos para este aparelho.`);
+    }catch(e){
+      console.error(e);
+      setBackupStatus('Não consegui ler os dados antigos. Verifique a conexão e tente de novo.');
+    }
   };
 
   /* ----- INÍCIO ----- */
@@ -1672,12 +1853,15 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   }
 
   async function carregarModelos(){
-    try{
-      const snap = await getDocs(collection(db, 'modelos'));
-      modelosCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    }catch(e){
-      console.warn('Modelos salvos não carregaram; usando a lista padrão.', e);
-    }
+    try{ modelosCache = await LOCAL.tudo('modelos'); }
+    catch(e){ console.warn('Modelos não carregaram.', e); modelosCache = []; }
+  }
+
+  async function recarregarTudo(){
+    await carregarEmpresa();
+    await carregarTermos();
+    await carregarModelos();
+    await carregarOS();
   }
 
   function renderMarcas(){
@@ -1799,17 +1983,15 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   document.getElementById('novo-foto-arquivo').addEventListener('change', async e => {
     const file = e.target.files[0];
     if(!file) return;
-    setNovoStatus('Enviando foto...');
+    setNovoStatus('Preparando foto...');
     try{
-      const path = `modelos/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, '_')}`;
-      const snap = await uploadBytes(ref(storage, path), file);
-      fotoEnviada = await getDownloadURL(snap.ref);
+      fotoEnviada = await comprimirImagem(file);
       fotoNovo = fotoEnviada;
       mostrarFotoNovo(fotoNovo);
-      setNovoStatus('Foto enviada.');
+      setNovoStatus('Foto pronta.');
     }catch(err){
       console.error(err);
-      setNovoStatus('Não consegui enviar a foto. Verifique as regras do Storage.');
+      setNovoStatus('Não consegui usar essa foto.');
     }
   });
 
@@ -1823,11 +2005,12 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     setNovoStatus('Salvando modelo...');
     try{
       const dados = {
-        marca, nome, foto: fotoEnviada || '', origem: 'manual',
-        criadoEm: new Date().toISOString(), criadoPor: auth.currentUser?.uid || null
+        id: crypto.randomUUID(), marca, nome,
+        foto: fotoEnviada || '', origem: 'manual',
+        criadoEm: new Date().toISOString()
       };
-      const refDoc = await addDoc(collection(db, 'modelos'), dados);
-      modelosCache.push({ id: refDoc.id, ...dados });
+      await LOCAL.salvar('modelos', dados);
+      modelosCache.push(dados);
       fotoNovo = '';
       fotoEnviada = '';
       document.getElementById('novo-marca').value = '';
@@ -1838,7 +2021,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       selecionarModelo(marca, nome);
     }catch(e){
       console.error(e);
-      setNovoStatus('Erro ao salvar o modelo. Verifique as regras do Firestore (coleção modelos).');
+      setNovoStatus('Erro ao salvar o modelo neste aparelho.');
     }
   };
 
@@ -1880,9 +2063,13 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   onAuthStateChanged(auth, async user => {
     const login = document.getElementById('login-screen'), appEl = document.getElementById('app-screen');
     if(user){
-      login.classList.add('hidden'); appEl.classList.remove('hidden'); document.getElementById('user-email').textContent = user.email || 'Usuário autenticado';
-      await carregarEmpresa(); await carregarTermos(); await carregarModelos(); await carregarOS(); icons();
+      login.classList.add('hidden'); appEl.classList.remove('hidden');
+      document.getElementById('user-email').textContent = user.email || 'Usuário autenticado';
+      await LOCAL.abrir(user.uid);
+      await recarregarTudo();
+      icons();
     }else{
+      LOCAL.fechar();
       appEl.classList.add('hidden'); login.classList.remove('hidden');
     }
   });
