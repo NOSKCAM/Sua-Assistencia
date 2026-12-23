@@ -193,7 +193,7 @@
           <h1 id="inicio-saudacao" class="font-display text-3xl sm:text-4xl font-bold tracking-tight mt-1">Bem-vindo.</h1>
         </div>
 
-        <div id="aviso-backup" class="hidden mx-4 sm:mx-8 mt-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm"></div>
+        <div id="aviso-backup" class="hidden mx-4 sm:mx-8 mt-4 border rounded-2xl p-4 text-sm font-semibold"></div>
         <div class="px-4 sm:px-8 mt-6 grid gap-4 lg:grid-cols-5">
           <div class="lg:col-span-3 bg-ink text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-900/10">
             <div class="flex items-end justify-between gap-4">
@@ -1568,14 +1568,19 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   /* ----- BACKUP ----- */
   function setBackupStatus(texto){ document.getElementById('backup-status').textContent = texto; }
 
+  // Backup a cada 24 horas: o aviso fica em destaque assim que passa desse prazo
   function atualizarAvisoBackup(){
     const ultimo = localStorage.getItem('ultimoBackup');
     const aviso = document.getElementById('aviso-backup');
-    const dias = ultimo ? (Date.now() - new Date(ultimo).getTime()) / 86400000 : Infinity;
-    aviso.classList.toggle('hidden', dias < 7);
-    aviso.textContent = ultimo
-      ? `Último backup há ${Math.floor(dias)} dia(s). Faça um novo backup e guarde o arquivo em um lugar seguro.`
-      : 'Você ainda não fez nenhum backup. Os dados ficam só neste aparelho.';
+    const horas = ultimo ? (Date.now() - new Date(ultimo).getTime()) / 3600000 : Infinity;
+    const atrasado = horas >= 24;
+    aviso.classList.toggle('hidden', !atrasado);
+    aviso.classList.toggle('bg-red-50', atrasado);
+    aviso.classList.toggle('border-red-200', atrasado);
+    aviso.classList.toggle('text-red-800', atrasado);
+    aviso.textContent = !ultimo
+      ? 'Faça o primeiro backup agora. Os dados ficam só neste aparelho e backup deve ser feito a cada 24 horas.'
+      : `Backup atrasado: último há ${Math.floor(horas)} hora(s). Faça um backup agora para não perder dados.`;
   }
 
   window.fazerBackup = async function(){
