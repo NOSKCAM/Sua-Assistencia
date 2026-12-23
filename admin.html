@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Administração de licenças</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f1f5f9; color: #0f172a; }
+    .btn { padding: .6rem 1rem; border-radius: .75rem; font-weight: 600; min-height: 44px; }
+    .btn-primary { background: #165EF0; color: #fff; }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .btn-ghost { background: #fff; border: 1px solid #cbd5e1; }
+    input { border: 1px solid #cbd5e1; border-radius: .75rem; padding: .6rem .8rem; font-size: 16px; width: 100%; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <main class="max-w-3xl mx-auto p-5">
+    <h1 class="text-2xl font-bold mb-1">Administração de licenças</h1>
+    <p class="text-sm text-slate-500 mb-6">Acesso restrito ao administrador.</p>
+
+    <section id="tela-login" class="bg-white rounded-2xl p-6 border border-slate-200">
+      <button id="btn-login" class="btn btn-primary w-full">Entrar com o Google</button>
+      <p id="login-msg" class="text-sm text-red-700 mt-3"></p>
+    </section>
+
+    <section id="tela-admin" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200">
+        <h2 class="font-bold mb-3">Liberar ou renovar cliente</h2>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <input id="novo-uid" placeholder="Código do cliente (uid)">
+          <input id="novo-nome" placeholder="Nome ou empresa do cliente">
+        </div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button id="btn-30" class="btn btn-primary">Liberar 30 dias</button>
+        </div>
+        <p id="admin-msg" class="text-sm text-slate-600 mt-3"></p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold">Clientes</h2>
+          <button id="btn-atualizar" class="btn btn-ghost">Atualizar</button>
+        </div>
+        <div id="lista-licencas" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, getDocs, collection, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // Troque pelo seu e-mail de administrador. As regras do Firestore também conferem esse e-mail.
+    const ADMIN_EMAIL = "macksondiscord@gmail.com";
+
+    const app = initializeApp({
+      apiKey: "AIzaSyDOzwAT4oWzJuq5O0Qj_TpCUgbWwIxpLZ4",
+      authDomain: "sua-assistencia.firebaseapp.com",
+      projectId: "sua-assistencia",
+      storageBucket: "sua-assistencia.firebasestorage.app",
+      messagingSenderId: "700070354483",
+      appId: "1:700070354483:web:b761d6faef14120bed0d46"
+    });
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    const $ = id => document.getElementById(id);
+    const DIA = 86400000;
+
+    document.getElementById('btn-login').addEventListener('click', async () => {
+      try { await signInWithPopup(auth, provider); }
+      catch (e) { $('login-msg').textContent = 'Não foi possível entrar.'; }
+    });
+
+    async function carregarLista() {
+      const box = $('lista-licencas');
+      box.textContent = 'Carregando...';
+      try {
+        const snap = await getDocs(collection(db, 'licencas'));
+        if (snap.empty) { box.textContent = 'Nenhum cliente ainda.'; return; }
+        box.innerHTML = '';
+        snap.docs
+          .sort((a, b) => String(b.data().validaAte).localeCompare(String(a.data().validaAte)))
+          .forEach(d => {
+            const l = d.data();
+            const ativo = !l.bloqueado && new Date(l.validaAte) > new Date();
+            const linha = document.createElement('div');
+            linha.className = 'flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-xl p-3';
+            linha.innerHTML = `
+              <div class="min-w-0">
+                <div class="font-semibold">${escapar(l.nome || 'Sem nome')}</div>
+                <div class="text-xs text-slate-500 break-all">${d.id}</div>
+                <div class="text-xs ${ativo ? 'text-emerald-700' : 'text-red-700'}">
+                  ${l.bloqueado ? 'Suspenso' : ativo ? 'Ativo até ' + new Date(l.validaAte).toLocaleDateString('pt-BR') : 'Vencido em ' + new Date(l.validaAte).toLocaleDateString('pt-BR')}
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button class="btn btn-ghost" data-acao="renovar">+30 dias</button>
+                <button class="btn ${l.bloqueado ? 'btn-ghost' : 'btn-danger'}" data-acao="bloquear">${l.bloqueado ? 'Reativar' : 'Suspender'}</button>
+              </div>`;
+            linha.querySelector('[data-acao="renovar"]').onclick = () => renovar(d.id, l.nome);
+            linha.querySelector('[data-acao="bloquear"]').onclick = () => alternarBloqueio(d.id, l);
+            box.appendChild(linha);
+          });
+      } catch (e) {
+        console.error(e);
+        box.textContent = 'Não consegui carregar a lista. Confira se você entrou com o e-mail de administrador.';
+      }
+    }
+
+    async function renovar(uid, nome) {
+      const snap = await getDoc(doc(db, 'licencas', uid));
+      const atual = snap.exists() ? snap.data() : {};
+      const base = atual.validaAte && new Date(atual.validaAte) > new Date() ? new Date(atual.validaAte) : new Date();
+      const nova = new Date(base.getTime() + 30 * DIA).toISOString();
+      await setDoc(doc(db, 'licencas', uid), { ...atual, nome: nome || atual.nome || '', validaAte: nova, bloqueado: false, atualizadoEm: new Date().toISOString() });
+      $('admin-msg').textContent = 'Licença estendida até ' + new Date(nova).toLocaleDateString('pt-BR') + '.';
+      carregarLista();
+    }
+
+    async function alternarBloqueio(uid, l) {
+      await setDoc(doc(db, 'licencas', uid), { ...l, bloqueado: !l.bloqueado, atualizadoEm: new Date().toISOString() });
+      carregarLista();
+    }
+
+    function escapar(t) { return String(t).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+    $('btn-30').addEventListener('click', async () => {
+      const uid = $('novo-uid').value.trim();
+      if (!uid) return $('admin-msg').textContent = 'Informe o código do cliente.';
+      await renovar(uid, $('novo-nome').value.trim());
+    });
+    $('btn-atualizar').addEventListener('click', carregarLista);
+
+    onAuthStateChanged(auth, user => {
+      if (user && user.email === ADMIN_EMAIL) {
+        $('tela-login').classList.add('hidden');
+        $('tela-admin').classList.remove('hidden');
+        carregarLista();
+      } else if (user) {
+        $('login-msg').textContent = 'Esta conta não é de administrador.';
+        signOut(auth);
+      }
+    });
+  </script>
+</body>
+</html>

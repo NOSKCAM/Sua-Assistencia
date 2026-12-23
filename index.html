@@ -135,12 +135,28 @@
           <span>Entrar com o Google</span>
         </button>
         <p id="login-error" class="hidden text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl p-3"></p>
+        <button id="btn-demo" type="button" class="btn btn-ghost w-full">Ver demonstração (não salva nada)</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ACESSO BLOQUEADO (licença não liberada, vencida ou suspensa) -->
+  <section id="bloqueio-screen" class="hidden min-h-[100dvh] flex items-center justify-center p-5">
+    <div class="w-full max-w-sm text-center">
+      <h2 id="bloqueio-titulo" class="font-display text-2xl font-bold mb-2"></h2>
+      <p id="bloqueio-texto" class="text-sm text-slate-500 mb-6"></p>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 text-left mb-6">
+        <p class="text-xs text-slate-500">Seu código de cliente</p>
+        <p id="bloqueio-uid" class="font-mono text-sm break-all mt-1"></p>
+        <button onclick="copiarUid()" class="btn btn-ghost btn-sm mt-3">Copiar código</button>
+      </div>
+      <button onclick="logout()" class="btn btn-ghost w-full">Sair</button>
     </div>
   </section>
 
   <!-- APP -->
   <div id="app-screen" class="hidden min-h-[100dvh]">
+    <div id="demo-banner" class="hidden bg-amber-100 text-amber-900 text-sm font-semibold text-center py-2 px-4">Modo demonstração: nada é salvo. Ao sair, tudo some.</div>
 
     <!-- CABEÇALHO (celular) -->
     <header class="md:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between bg-white/95 backdrop-blur border-b border-slate-200">
@@ -666,6 +682,7 @@
   import {
     getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut
   } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+  import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyDOzwAT4oWzJuq5O0Qj_TpCUgbWwIxpLZ4",
@@ -680,6 +697,8 @@
   // Banco local: cada conta tem o seu, dentro do próprio aparelho
   const LOCAL = {
     db: null,
+    demo: false,
+    mem: { ordens: [], modelos: [], config: [] },
     abrir(uid){
       return new Promise((ok, erro) => {
         const req = indexedDB.open('mackson-os-' + uid, 1);
@@ -688,14 +707,19 @@
         req.onerror = () => erro(req.error);
       });
     },
-    fechar(){ this.db?.close(); this.db = null; },
+    fechar(){
+      this.db?.close(); this.db = null;
+      this.demo = false; this.mem = { ordens: [], modelos: [], config: [] };
+    },
     tudo(loja){
+      if (this.demo) return Promise.resolve(structuredClone(this.mem[loja]));
       return new Promise((ok, erro) => {
         const r = this.db.transaction(loja).objectStore(loja).getAll();
         r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
       });
     },
     ler(loja, id){
+      if (this.demo) return Promise.resolve(structuredClone(this.mem[loja].find(x => x.id === id)));
       return new Promise((ok, erro) => {
         const r = this.db.transaction(loja).objectStore(loja).get(id);
         r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
@@ -703,6 +727,7 @@
     },
     salvar(loja, obj){ return this.gravar({ [loja]: [obj] }, false); },
     remover(loja, id){
+      if (this.demo) { this.mem[loja] = this.mem[loja].filter(x => x.id !== id); return Promise.resolve(); }
       return new Promise((ok, erro) => {
         const t = this.db.transaction(loja, 'readwrite');
         t.objectStore(loja).delete(id);
@@ -710,8 +735,18 @@
       });
     },
     gravar(porLoja, limpar){
+      const lojas = ['ordens','modelos','config'];
+      if (this.demo) {
+        lojas.forEach(l => {
+          if (limpar) this.mem[l] = [];
+          (porLoja[l] || []).forEach(x => {
+            const i = this.mem[l].findIndex(y => y.id === x.id);
+            if (i >= 0) this.mem[l][i] = structuredClone(x); else this.mem[l].push(structuredClone(x));
+          });
+        });
+        return Promise.resolve();
+      }
       return new Promise((ok, erro) => {
-        const lojas = ['ordens','modelos','config'];
         const t = this.db.transaction(lojas, 'readwrite');
         lojas.forEach(l => {
           const os = t.objectStore(l);
@@ -724,6 +759,36 @@
     mesclar(d){ return this.gravar(d, false); },
     substituirTudo(d){ return this.gravar(d, true); }
   };
+
+  // Dados fictícios só para o modo demonstração (ficam na memória e somem ao sair)
+  function semearDemo(){
+    const dia = n => new Date(Date.now() - n * 86400000).toISOString();
+    const os = (id, o) => ({ id, idDoc: id, nome:'', telefone:'', cpf:'', marca:'', aparelho:'', imei:'', serial:'',
+      defeito:'', estadoFisico:'', acessorios:'', status:'Recebido', valorOrcamento:0, valorFinal:0, desconto:0,
+      totalPagar:0, valorPago:0, pagamentos:[], valorPendente:0, formaPagamento:'', situacaoPagamento:'',
+      custoPecas:0, custoFrete:0, lucroLiquido:0, fotos:{}, assinaturas:{}, criadoEm: dia(3), atualizadoEm: dia(0), ...o });
+    LOCAL.mem = {
+      ordens: [
+        os('demo-1', { nome:'Ana Souza', telefone:'(11) 98888-1111', marca:'Apple', aparelho:'iPhone 11',
+          defeito:'Tela quebrada', estadoFisico:'Trincada no canto', acessorios:'Carregador',
+          status:'Aguardando Peça', valorOrcamento:380, valorFinal:380, totalPagar:380, valorPago:150, valorPendente:230,
+          pagamentos:[{valor:150, forma:'Pix', data: dia(2)}], situacaoPagamento:'Parcial', formaPagamento:'Pix',
+          custoPecas:120, lucroLiquido:260, criadoEm: dia(2), atualizadoEm: dia(1) }),
+        os('demo-2', { nome:'Carlos Lima', telefone:'(11) 97777-2222', marca:'Samsung', aparelho:'Galaxy A54',
+          defeito:'Bateria viciada', status:'Pronto', valorOrcamento:150, valorFinal:150, totalPagar:150, valorPago:150,
+          pagamentos:[{valor:150, forma:'Cartão', data: dia(0)}], situacaoPagamento:'Pago', formaPagamento:'Cartão',
+          custoPecas:45, lucroLiquido:105 }),
+        os('demo-3', { nome:'Mariana Reis', telefone:'(11) 96666-3333', marca:'Xiaomi', aparelho:'Redmi Note 12',
+          defeito:'Não carrega', status:'Em Orçamento', valorOrcamento:90, valorFinal:90, totalPagar:90 })
+      ],
+      modelos: [
+        { id:'demo-m1', marca:'Apple', nome:'iPhone 11', foto:'', origem:'demo', criadoEm: dia(10) },
+        { id:'demo-m2', marca:'Samsung', nome:'Galaxy A54', foto:'', origem:'demo', criadoEm: dia(10) },
+        { id:'demo-m3', marca:'Xiaomi', nome:'Redmi Note 12', foto:'', origem:'demo', criadoEm: dia(10) }
+      ],
+      config: [{ id:'empresa', nome:'Assistência Demonstração', atualizadoEm: dia(0) }]
+    };
+  }
 
   // Reduz a foto para caber bem no aparelho (lado máximo de 1280px, JPEG)
   function comprimirImagem(file, lado = 1280){
@@ -766,6 +831,7 @@
     return out;
   }
   const auth = getAuth(app);
+  const fsdb = getFirestore(app);
 
   const STATUS_LIST = ['Recebido','Em Orçamento','Aguardando Aprovação','Aguardando Peça','Em Reparo','Pronto','Entregue'];
 
@@ -1584,6 +1650,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   }
 
   window.fazerBackup = async function(){
+    if (LOCAL.demo) return alert('No modo demonstração não há dados salvos para copiar. Entre com a sua conta.');
     try{
       const dados = {
         app: 'mackson-os', versao: 1, exportadoEm: new Date().toISOString(),
@@ -1612,7 +1679,10 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     }
   };
 
-  window.restaurarBackup = function(){ document.getElementById('backup-arquivo').click(); };
+  window.restaurarBackup = function(){
+    if (LOCAL.demo) return alert('No modo demonstração não é possível restaurar backup. Entre com a sua conta.');
+    document.getElementById('backup-arquivo').click();
+  };
 
   document.getElementById('backup-arquivo').addEventListener('change', async e => {
     const file = e.target.files[0];
@@ -1634,6 +1704,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   // Traz OS, modelos e termos do Firebase antigo para o aparelho (uma vez só)
   window.migrarFirebaseAntigo = async function(){
+    if (LOCAL.demo) return alert('Entre com a sua conta para trazer os dados.');
     if(!confirm('Trazer as OS, modelos e termos do sistema antigo (Firebase) para este aparelho?')) return;
     setBackupStatus('Lendo os dados antigos...');
     try{
@@ -2063,21 +2134,79 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     }
   });
 
-  window.logout = async function(){ await signOut(auth); };
+  window.logout = async function(){
+    if (LOCAL.demo) { LOCAL.fechar(); return mostrarTela('login-screen'); }
+    await signOut(auth);
+  };
+
+  window.copiarUid = function(){
+    navigator.clipboard?.writeText(document.getElementById('bloqueio-uid').textContent);
+    alert('Código copiado. Envie para o suporte para liberar seu acesso.');
+  };
+
+  function mostrarTela(qual){
+    ['login-screen','bloqueio-screen','app-screen'].forEach(id =>
+      document.getElementById(id).classList.toggle('hidden', id !== qual));
+  }
+
+  // Confere a licença no Firestore. Se não houver internet, vale a última confirmação feita neste aparelho.
+  async function verificarLicenca(user){
+    const chave = 'licenca-' + user.uid;
+    try{
+      const snap = await getDoc(doc(fsdb, 'licencas', user.uid));
+      if (!snap.exists()) { localStorage.removeItem(chave); return { ok:false, motivo:'sem-licenca' }; }
+      const lic = snap.data();
+      if (lic.bloqueado) { localStorage.removeItem(chave); return { ok:false, motivo:'bloqueado' }; }
+      if (new Date(lic.validaAte) <= new Date()) { localStorage.removeItem(chave); return { ok:false, motivo:'vencida' }; }
+      localStorage.setItem(chave, lic.validaAte);
+      return { ok:true };
+    }catch(e){
+      console.warn('Não consegui confirmar a licença agora.', e);
+      const cache = localStorage.getItem(chave);
+      if (cache && new Date(cache) > new Date()) return { ok:true };
+      return { ok:false, motivo:'sem-conexao' };
+    }
+  }
+
+  const MOTIVOS = {
+    'sem-licenca': ['Acesso ainda não liberado', 'Envie o código abaixo para o suporte para ativar sua conta.'],
+    'bloqueado': ['Acesso suspenso', 'Seu acesso está suspenso. Envie o código abaixo para o suporte.'],
+    'vencida': ['Assinatura vencida', 'Seu período de uso acabou. Envie o código abaixo para o suporte para renovar.'],
+    'sem-conexao': ['Não foi possível confirmar', 'Verifique a conexão com a internet e tente de novo.']
+  };
+
+  document.getElementById('btn-demo').addEventListener('click', async () => {
+    LOCAL.demo = true;
+    semearDemo();
+    document.getElementById('user-email').textContent = 'Modo demonstração';
+    document.getElementById('demo-banner').classList.remove('hidden');
+    await recarregarTudo();
+    mostrarTela('app-screen');
+    icons();
+  });
 
   onAuthStateChanged(auth, async user => {
-    const login = document.getElementById('login-screen'), appEl = document.getElementById('app-screen');
-    if(user){
-      login.classList.add('hidden'); appEl.classList.remove('hidden');
-      document.getElementById('user-email').textContent = user.email || 'Usuário autenticado';
-      await LOCAL.abrir(user.uid);
-      await recarregarTudo();
-      icons();
-    }else{
+    if(!user){
+      if (LOCAL.demo) return;
       LOCAL.fechar();
-      appEl.classList.add('hidden'); login.classList.remove('hidden');
+      return mostrarTela('login-screen');
     }
+    const lic = await verificarLicenca(user);
+    if(!lic.ok){
+      const [titulo, texto] = MOTIVOS[lic.motivo];
+      document.getElementById('bloqueio-titulo').textContent = titulo;
+      document.getElementById('bloqueio-texto').textContent = texto;
+      document.getElementById('bloqueio-uid').textContent = user.uid;
+      return mostrarTela('bloqueio-screen');
+    }
+    document.getElementById('user-email').textContent = user.email || 'Usuário autenticado';
+    document.getElementById('demo-banner').classList.add('hidden');
+    await LOCAL.abrir(user.uid);
+    await recarregarTudo();
+    mostrarTela('app-screen');
+    icons();
   });
+
 
   icons();
 </script>
