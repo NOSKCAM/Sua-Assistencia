@@ -832,6 +832,7 @@
   }
   const auth = getAuth(app);
   const fsdb = getFirestore(app);
+  const SISTEMA = 'mackson-os'; // identifica este sistema no painel de licenças
 
   const STATUS_LIST = ['Recebido','Em Orçamento','Aguardando Aprovação','Aguardando Peça','Em Reparo','Pronto','Entregue'];
 
@@ -2153,7 +2154,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
   async function verificarLicenca(user){
     const chave = 'licenca-' + user.uid;
     try{
-      const snap = await getDoc(doc(fsdb, 'licencas', user.uid));
+      const snap = await getDoc(doc(fsdb, 'licencas', SISTEMA + '__' + user.uid));
       if (!snap.exists()) { localStorage.removeItem(chave); return { ok:false, motivo:'sem-licenca' }; }
       const lic = snap.data();
       if (lic.bloqueado) { localStorage.removeItem(chave); return { ok:false, motivo:'bloqueado' }; }
