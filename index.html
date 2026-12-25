@@ -1075,7 +1075,8 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     let bruto = 0, custos = 0, qtd = 0, recebido = 0, aReceber = 0;
 
     ordensCache.forEach(os => {
-        let dataOS = new Date(os.atualizadoEm || os.criadoEm);
+        // Bruto pela data de entrada da OS: não muda quando a OS é editada depois.
+        let dataOS = new Date(os.criadoEm || os.atualizadoEm);
         if (dataOS >= inicio && dataOS <= fim) {
             bruto += Number(os.totalPagar || 0);
             custos += (Number(os.custoPecas || 0) + Number(os.custoFrete || 0));
