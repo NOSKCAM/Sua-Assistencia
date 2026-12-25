@@ -468,7 +468,7 @@
         </button>
       </div>
 
-      <form id="os-form" onsubmit="saveOS(event)" class="flex-1 overflow-y-auto overscroll-contain modal-scroll">
+      <form id="os-form" novalidate onsubmit="saveOS(event)" class="flex-1 overflow-y-auto overscroll-contain modal-scroll">
         <input type="hidden" id="os-id">
         <div class="p-4 sm:p-6 space-y-8">
 
@@ -804,7 +804,7 @@
         URL.revokeObjectURL(url);
         ok(c.toDataURL('image/jpeg', 0.8));
       };
-      img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('imagem inválida')); };
+      img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('foto-invalida')); };
       img.src = url;
     });
   }
@@ -966,14 +966,16 @@ Este documento registra as condições da OS e não pretende afastar direitos as
     const modoFrete = document.getElementById('wpp-modo-frete').value;
     const modoMao = document.getElementById('wpp-modo-mao').value;
     const soTotal = document.getElementById('wpp-so-total').checked;
-    const frete = parseFloat(document.getElementById('wpp-frete').value) || 0;
-    const maoObra = parseFloat(document.getElementById('wpp-mao-obra').value) || 0;
+    // Valores negativos não entram: no recibo, o valor mínimo de cada campo é zero
+    const positivo = v => Math.max(0, parseFloat(v) || 0);
+    const frete = positivo(document.getElementById('wpp-frete').value);
+    const maoObra = positivo(document.getElementById('wpp-mao-obra').value);
 
     const linhasItens = [];
     let totalItens = 0;
     const valores = document.querySelectorAll('.wpp-item-valor');
     document.querySelectorAll('.wpp-item-desc').forEach((d, i) => {
-      const val = parseFloat(valores[i].value) || 0;
+      const val = positivo(valores[i].value);
       const desc = d.value.trim();
       if (desc) { linhasItens.push(`- ${desc}: R$ ${val.toFixed(2)}`); totalItens += val; }
     });
@@ -984,7 +986,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       (modoFrete !== 'nao' ? frete : 0) +
       (modoMao !== 'nao' ? maoObra : 0);
     const totalDigitado = document.getElementById('wpp-total-manual').value.trim();
-    const totalGeral = totalDigitado !== '' ? (parseFloat(totalDigitado) || 0) : somaCalculada;
+    const totalGeral = totalDigitado !== '' ? positivo(totalDigitado) : somaCalculada;
 
     let texto = `*ORÇAMENTO / RECIBO - ${nomeEmpresa.toUpperCase()}*\n\n`;
     if (nome) texto += `*Cliente:* ${nome}\n`;
@@ -1067,6 +1069,7 @@ Este documento registra as condições da OS e não pretende afastar direitos as
         if(!valInicio || !valFim) return alert('Selecione as duas datas.');
         inicio = new Date(valInicio + 'T00:00:00');
         fim = new Date(valFim + 'T23:59:59');
+        if (inicio > fim) return alert('A data inicial é depois da data final. Ajuste as datas e tente de novo.');
     }
 
     let bruto = 0, custos = 0, qtd = 0, recebido = 0, aReceber = 0;
@@ -1307,6 +1310,11 @@ Este documento registra as condições da OS e não pretende afastar direitos as
         if (!r.pagamentos) r.pagamentos = Number(r.valorPago || 0) > 0
           ? [{ valor: Number(r.valorPago), forma: r.formaPagamento || '', data: r.atualizadoEm || r.criadoEm, legado: true }]
           : [];
+        // Recalcula os totais a partir dos pagamentos: registros antigos não tinham valorPendente
+        // gravado, e o valor salvo podia ficar desatualizado.
+        r.totalPagar = Number(r.totalPagar ?? Math.max(0, Number(r.valorFinal || 0) - Number(r.desconto || 0)));
+        r.valorPago = r.pagamentos.reduce((soma, p) => soma + Number(p.valor || 0), 0);
+        r.valorPendente = Math.max(0, r.totalPagar - r.valorPago);
         return r;
       }).sort((a, b) => String(b.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')));
       loading.style.display = 'none';
@@ -1365,6 +1373,13 @@ Este documento registra as condições da OS e não pretende afastar direitos as
 
   window.saveOS = async function(event){
     event.preventDefault();
+    const faltando = [...document.querySelectorAll('#os-form [required]')].find(c => !c.value.trim());
+    if(faltando){
+      const rotulo = document.querySelector(`label[for="${faltando.id}"]`)?.textContent.replace(/\*/g,'').trim() || 'um campo obrigatório';
+      alert(`Preencha o campo "${rotulo}" antes de salvar.`);
+      faltando.focus();
+      return;
+    }
     if(!document.getElementById('os-aparelho').value){ alert('Escolha o aparelho antes de salvar.'); return; }
     const btn=document.getElementById('btn-salvar'); btn.disabled=true; btn.textContent='Salvando...';
     try{
@@ -1386,7 +1401,12 @@ Este documento registra as condições da OS e não pretende afastar direitos as
       currentOS = { ...registro };
       closeModal(); await carregarOS();
       alert('OS salva com sucesso.');
-    }catch(e){ console.error(e); alert('Erro ao salvar a OS neste aparelho.'); }
+    }catch(e){
+      console.error(e);
+      alert(e?.message === 'foto-invalida'
+        ? 'Uma das fotos não é uma imagem válida. Escolha outra foto (JPG ou PNG) e tente de novo. A OS não foi salva.'
+        : 'Erro ao salvar a OS neste aparelho. Nada foi perdido: tente de novo.');
+    }
     finally{ btn.disabled=false; btn.textContent='Salvar OS'; }
   };
 
